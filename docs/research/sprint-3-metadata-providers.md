@@ -20,7 +20,7 @@ Two scales are computed from data the app already holds. Three need good tags. O
 | Source | Gives | Access | Terms as found | Verdict |
 |---|---|---|---|---|
 | Steam store app details | Genres, categories (single-player, co-op…), release date, short description | No key; undocumented but long-stable endpoint; reported limit about 200 requests per 5 minutes | No published terms for this endpoint found; it is Valve's own public store data | **Use first** for Steam games, cached, slowly |
-| Steam player tags (store pages) | Voted tags, most voted first | No documented API; read from the store page or through SteamSpy | Unclear; reading a public store page for personal use is the same data the person sees | **Use**, via the store page, at a polite rate, for Steam games only |
+| Steam player tags | Voted tags with weights | Steam Web API `IStoreBrowseService/GetItems`; no key; many games per call | Steam Web API Terms of Use | **Use** (built) |
 | SteamSpy | Tag votes per app | Open API, about 1 request per second | Third-party estimate service; terms not found | Fallback only if store pages fail |
 | Wikidata | Genres, series, platforms, and IDs that link Steam, GOG and Epic entries | Open SPARQL endpoint; no key | Structured data is CC0 (to be confirmed on the licensing page before shipping) | **Use** for identity linking and genres on all platforms |
 | IGDB (Twitch) | Genres, themes, game modes, perspectives, and time-to-beat data | Needs your own Twitch app ID and secret (Twitch account with 2FA); about 4 requests per second | Free for non-commercial use; commercial use needs a partnership and attribution | **Use if you supply credentials**; best source for non-Steam games and completion time |
@@ -43,6 +43,19 @@ Two scales are computed from data the app already holds. Three need good tags. O
 - **Steam store data and player tags: yes**, read slowly, cached, Steam games only.
 - **No AI step.** Traits come only from the sources above and the person's own corrections. The research pipeline has no place for a model call.
 
+## Built (2026-12-12)
+
+- **Steam (`SteamStoreMetadata`).** Player tags and their vote weights come from Steam's public Web API (`IStoreBrowseService/GetItems`, names from `IStoreService/GetTagList`), not from store pages. No key is needed or sent. One call covers up to 50 games. Vote weights become strengths relative to each game's most-voted tag.
+- **Wikidata (`WikidataMetadata`).** One SPARQL query finds up to 50 games by Steam app ID (P1733) and returns their English genre labels. Only digit-only IDs reach the query text.
+- Both pass on "slow down" replies (HTTP 429 or 503, with any `Retry-After`) as `SourceBusyException`, for the research queue to honour.
+- Both were checked live against Portal 2, Stardew Valley and Dark Souls III. Those three games' real tags are now calibration tests for `TraitPolicy`.
+
+## Terms confirmed
+
+- **Steam Web API Terms of Use** (July 2010): at most 100,000 calls a day; Steam data may be shown to end users for their personal use; the app must not suggest that Valve endorses it. These calls fall under the terms the person already accepted for their key.
+- **Wikidata licensing:** structured data is CC0 (public domain), and no attribution is required. Query service limits: 60 seconds of processing per client per minute, 5 parallel queries per IP, and "429" replies with `Retry-After` must be honoured.
+
 ## Still to confirm
 
-- The exact current wording of the Steam, IGDB and Wikidata terms, to be read directly and recorded here before each adapter ships. The findings above come partly from secondary sources.
+- The exact current wording of the IGDB terms, before its adapter ships.
+- The Wikimedia User-Agent policy. The app sends a generic `GameLibrary/0.2 (+local desktop app)` and no personal contact details.

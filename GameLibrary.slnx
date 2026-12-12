@@ -4,6 +4,7 @@
     <Project Path="src/GameLibrary.Application/GameLibrary.Application.csproj" />
     <Project Path="src/GameLibrary.Infrastructure/GameLibrary.Infrastructure.csproj" />
     <Project Path="src/GameLibrary.Integrations.Steam/GameLibrary.Integrations.Steam.csproj" />
+    <Project Path="src/GameLibrary.Integrations.Wikidata/GameLibrary.Integrations.Wikidata.csproj" />
     <Project Path="src/GameLibrary.Desktop/GameLibrary.Desktop.csproj" />
   </Folder>
   <Folder Name="/tests/">

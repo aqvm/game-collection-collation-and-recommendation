@@ -68,7 +68,7 @@ Sprints are ordered capability increments, not calendar boxes. Each ends in work
 - [ ] Ensure user overrides persist across re-research and retain audit history.
 - [ ] Add recommendation-readiness and low-confidence coverage reporting.
 
-**Progress (2026-12-12):** The six scales and their evidence are modelled in the domain (`Traits.cs`), and `TraitPolicy` v1 turns evidence into explained values with confidence. Provider adapters, storage, the research queue and the UI come next.
+**Progress (2026-12-12):** The six scales and their evidence are modelled in the domain (`Traits.cs`), and `TraitPolicy` v1 turns evidence into explained values with confidence. The Steam and Wikidata sources are built behind `IMetadataSource` and checked against live data. Storage, the research queue, IGDB and the UI come next.
 
 **Demo:** Add an obscure game, continue using the app smoothly while research runs, inspect its sources/confidence, correct a trait, and re-run research without losing the override.
 

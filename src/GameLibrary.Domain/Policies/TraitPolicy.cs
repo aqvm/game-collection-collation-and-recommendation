@@ -97,7 +97,7 @@ public static class TraitPolicy
     {
         var reasons = tags
             .Where(tag => table.ContainsKey(tag.Name))
-            .Select(tag => new TraitReason($"Tagged {tag.Name}", tag.Source, table[tag.Name], tag.Strength))
+            .Select(tag => new TraitReason($"Tagged {tag.Name}", tag.Source, table[tag.Name], tag.Strength * Tables.Importance(tag.Name)))
             .ToList();
         return Combine(trait, reasons);
     }
@@ -106,7 +106,7 @@ public static class TraitPolicy
     {
         var reasons = tags
             .Where(tag => Tables.Commitment.ContainsKey(tag.Name))
-            .Select(tag => new TraitReason($"Tagged {tag.Name}", tag.Source, Tables.Commitment[tag.Name], tag.Strength * 0.5))
+            .Select(tag => new TraitReason($"Tagged {tag.Name}", tag.Source, Tables.Commitment[tag.Name], tag.Strength * Tables.Importance(tag.Name) * 0.5))
             .ToList();
 
         // A measured completion time outweighs any tag; the more people reported it, the more it counts.
@@ -184,6 +184,7 @@ public static class TraitPolicy
             ("Tactical", 0.2), ("Grand Strategy", 0.05), ("4X", 0.05), ("Deckbuilding", 0.15), ("Card Game", 0.25),
             ("Programming", 0.0), ("Automation", 0.1), ("Management", 0.2), ("Detective", 0.15), ("Investigation", 0.15),
             ("City Builder", 0.25), ("Real Time Tactics", 0.15), ("RTS", 0.15), ("Chess", 0.0), ("Immersive Sim", 0.3),
+            ("Souls-like", 0.2), ("Difficult", 0.25), ("Precision Platformer", 0.25), ("Bullet Hell", 0.3), ("Competitive", 0.3),
             ("Relaxing", 0.9), ("Atmospheric", 0.8), ("Walking Simulator", 0.95), ("Casual", 0.85), ("Exploration", 0.75),
             ("Cozy", 0.95), ("Wholesome", 0.9), ("Visual Novel", 0.8), ("Idler", 1.0), ("Farming Sim", 0.85),
             ("Life Sim", 0.85), ("Beautiful", 0.75), ("Story Rich", 0.7), ("Sandbox", 0.65), ("Music", 0.8), ("Driving", 0.75));
@@ -209,6 +210,41 @@ public static class TraitPolicy
             ("Short", 0.1), ("Arcade", 0.2), ("Linear", 0.3), ("Visual Novel", 0.4), ("Metroidvania", 0.5),
             ("Story Rich", 0.5), ("RPG", 0.75), ("Open World", 0.8), ("JRPG", 0.85), ("CRPG", 0.85),
             ("Grand Strategy", 0.95), ("4X", 0.9), ("MMORPG", 1.0));
+
+        /// <summary>
+        /// How much a tag says about a game, whatever the scale. Core descriptors of how a game plays count for more
+        /// than words about its mood or setting, so "Atmospheric" cannot outvote "Souls-like". Unlisted tags count 1.
+        /// </summary>
+        private static readonly FrozenDictionary<string, double> Weights = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Puzzle"] = 1.6,
+            ["Logic"] = 1.6,
+            ["Souls-like"] = 1.6,
+            ["Difficult"] = 1.4,
+            ["Strategy"] = 1.3,
+            ["Turn-Based Strategy"] = 1.4,
+            ["Turn-Based Tactics"] = 1.4,
+            ["Grand Strategy"] = 1.4,
+            ["4X"] = 1.4,
+            ["Relaxing"] = 1.4,
+            ["Cozy"] = 1.4,
+            ["Roguelike"] = 1.3,
+            ["Roguelite"] = 1.2,
+            ["Bullet Hell"] = 1.3,
+            ["Atmospheric"] = 0.5,
+            ["Story Rich"] = 0.5,
+            ["Beautiful"] = 0.4,
+            ["Exploration"] = 0.6,
+            ["Sandbox"] = 0.7,
+            ["Simulation"] = 0.6,
+            ["Open World"] = 0.8,
+            ["Action"] = 0.6,
+            ["Casual"] = 0.8,
+            ["FPS"] = 0.8,
+            ["Shooter"] = 0.8,
+        }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+
+        public static double Importance(string tag) => Weights.GetValueOrDefault(tag, 1.0);
 
         /// <summary>Genre names used by IGDB, Wikidata and the Steam store, mapped onto Steam player tags.</summary>
         private static readonly Dictionary<string, string> Aliases = new(StringComparer.OrdinalIgnoreCase)
@@ -236,6 +272,28 @@ public static class TraitPolicy
             ["Metroidvania video game"] = "Metroidvania",
             ["Visual novel"] = "Visual Novel",
             ["Walking simulator"] = "Walking Simulator",
+            ["Farm life sim"] = "Farming Sim",
+            ["Life simulation game"] = "Life Sim",
+            ["Action game"] = "Action",
+            ["Adventure game"] = "Adventure",
+            ["Action role-playing game"] = "RPG",
+            ["Massively multiplayer online role-playing game"] = "MMORPG",
+            ["Survival game"] = "Survival",
+            ["Horror game"] = "Horror",
+            ["Simulation video game"] = "Simulation",
+            ["Strategy video game"] = "Strategy",
+            ["Turn-based strategy"] = "Turn-Based Strategy",
+            ["Turn-based tactics"] = "Turn-Based Tactics",
+            ["Grand strategy wargame"] = "Grand Strategy",
+            ["City-building game"] = "City Builder",
+            ["Colony simulation"] = "Colony Sim",
+            ["Racing video game"] = "Racing",
+            ["Fighting game"] = "Fighting",
+            ["Rhythm game"] = "Rhythm",
+            ["Stealth game"] = "Stealth",
+            ["Soulslike"] = "Souls-like",
+            ["Deck-building game"] = "Deckbuilding",
+            ["Interactive fiction"] = "Visual Novel",
         };
 
         public static string Canonical(string name)

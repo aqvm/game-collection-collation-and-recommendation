@@ -132,4 +132,40 @@ public sealed class TraitPolicyTests
         Assert.Equal(0.9, corrected.Effective);
         Assert.False(corrected.IsLowConfidence);
     }
+
+    // Calibration: real Steam player tags and Wikidata genres for three well-known games, recorded 2026-12-12.
+    // If a change to the tables moves any of these to the wrong side of a scale, the change is wrong.
+    private static TraitFacts Golden(string title) => title switch
+    {
+        "Portal 2" => Facts(evidence:
+        [
+            Tags(EvidenceSource.SteamTags, ("Singleplayer", 1), ("Platformer", 0.972), ("Puzzle", 0.97), ("First-Person", 0.927), ("Dark Humor", 0.922), ("Story Rich", 0.919), ("Puzzle Platformer", 0.909), ("Funny", 0.896), ("Female Protagonist", 0.891), ("3D Platformer", 0.879), ("Co-op", 0.859), ("Action-Adventure", 0.854), ("Action", 0.848), ("FPS", 0.846), ("Physics", 0.667), ("Sci-fi", 0.649), ("Level Editor", 0.639), ("Science", 0.632), ("Comedy", 0.631), ("Atmospheric", 0.626)),
+            Tags(EvidenceSource.Wikidata, ("Puzzle video game", 1), ("First-person shooter", 1), ("Science fiction video game", 1), ("Post-apocalyptic video game", 1)),
+        ]),
+        "Stardew Valley" => Facts(evidence:
+        [
+            Tags(EvidenceSource.SteamTags, ("Farming Sim", 1), ("Pixel Graphics", 0.919), ("Multiplayer", 0.907), ("Life Sim", 0.894), ("Relaxing", 0.796), ("RPG", 0.796), ("Simulation", 0.645), ("Agriculture", 0.637), ("Crafting", 0.548), ("Sandbox", 0.548), ("Indie", 0.547), ("Building", 0.449), ("Open World", 0.427), ("Casual", 0.424), ("Singleplayer", 0.414), ("Dating Sim", 0.369), ("2D", 0.369), ("Cute", 0.349), ("Great Soundtrack", 0.308), ("Fishing", 0.281)),
+            Tags(EvidenceSource.Wikidata, ("Farm life sim", 1)),
+        ]),
+        _ => Facts(evidence:
+        [
+            Tags(EvidenceSource.SteamTags, ("Souls-like", 1), ("Dark Fantasy", 0.814), ("Difficult", 0.719), ("RPG", 0.614), ("Atmospheric", 0.545), ("Lore-Rich", 0.466), ("Third Person", 0.439), ("Exploration", 0.392), ("Story Rich", 0.389), ("Action RPG", 0.369), ("Co-op", 0.359), ("Great Soundtrack", 0.353), ("Adventure", 0.342), ("Action", 0.34), ("Multiplayer", 0.332), ("PvP", 0.322), ("Open World", 0.319), ("Singleplayer", 0.253), ("Character Customization", 0.203), ("Replay Value", 0.201)),
+            Tags(EvidenceSource.Wikidata, ("Action role-playing game", 1), ("Soulslike", 1), ("Dark fantasy video game", 1)),
+        ]),
+    };
+
+    [Theory]
+    [InlineData("Portal 2", Trait.Thinking, 0.0, 0.4)]
+    [InlineData("Stardew Valley", Trait.Thinking, 0.7, 1.0)]
+    [InlineData("Dark Souls III", Trait.Thinking, 0.0, 0.45)]
+    [InlineData("Stardew Valley", Trait.Intensity, 0.0, 0.25)]
+    [InlineData("Dark Souls III", Trait.Intensity, 0.8, 1.0)]
+    [InlineData("Portal 2", Trait.Session, 0.0, 0.5)]
+    [InlineData("Stardew Valley", Trait.Session, 0.6, 1.0)]
+    public void Calibration_games_land_on_the_right_side_of_each_scale(string title, Trait trait, double low, double high)
+    {
+        var assessment = Assess(trait, Golden(title));
+        Assert.InRange(assessment.Value, low, high);
+        Assert.False(assessment.IsLowConfidence, $"{title} has plenty of evidence for {trait}.");
+    }
 }
