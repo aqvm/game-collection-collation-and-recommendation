@@ -99,9 +99,28 @@ public sealed class TraitPolicyTests
         var untouched = Assess(Trait.Neglect, Facts());
 
         Assert.True(recent.Value < 0.2);
-        Assert.Equal(1, forgotten.Value);
+        Assert.InRange(forgotten.Value, 0.75, 0.9);
         Assert.Equal(1, recent.Confidence);
         Assert.StartsWith("In your library a year, never played", untouched.Reasons.Single().Description, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Games_neglected_for_years_are_still_told_apart()
+    {
+        var values = new[] { 2, 4, 8, 12 }.Select(years => Assess(Trait.Neglect, Facts(120, Now.AddYears(-years))).Value).ToArray();
+        Assert.Equal(values.Order(), values);
+        Assert.Equal(4, values.Distinct().Count());
+    }
+
+    [Fact]
+    public void A_game_already_owned_at_the_first_import_has_an_unknown_age_until_it_is_played()
+    {
+        var untouched = Assess(Trait.Neglect, Facts() with { ArrivedWithFirstImport = true });
+        Assert.True(untouched.IsLowConfidence);
+        Assert.Equal("In your library at least a year, never played", untouched.Reasons.Single().Description);
+
+        var played = Assess(Trait.Neglect, Facts(120, Now.AddDays(-40)) with { ArrivedWithFirstImport = true });
+        Assert.Equal(1, played.Confidence);
     }
 
     [Fact]

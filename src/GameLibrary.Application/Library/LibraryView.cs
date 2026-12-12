@@ -46,12 +46,13 @@ public sealed class LibraryView
 {
     private readonly Dictionary<GameId, LibraryEntry> _byId;
 
-    private LibraryView(IReadOnlyList<LibraryEntry> entries, IReadOnlyList<BacklogPlacement> backlog, IReadOnlyList<IdentityCandidate> candidates, IReadOnlyList<IdentityDecision> decisions, TasteProfile taste, DateTimeOffset computedAt)
+    private LibraryView(IReadOnlyList<LibraryEntry> entries, IReadOnlyList<BacklogPlacement> backlog, IReadOnlyList<IdentityCandidate> identityCandidates, IReadOnlyList<RecommendationCandidate> candidates, IReadOnlyList<IdentityDecision> decisions, TasteProfile taste, DateTimeOffset computedAt)
     {
         Taste = taste;
         Entries = entries;
         Backlog = backlog;
-        IdentityCandidates = candidates;
+        IdentityCandidates = identityCandidates;
+        Candidates = candidates;
         Decisions = decisions;
         ComputedAt = computedAt;
         _byId = entries.ToDictionary(entry => entry.Id);
@@ -73,6 +74,9 @@ public sealed class LibraryView
     public IEnumerable<LibraryEntry> RemovedFromBacklog => Active.Where(entry => entry.Backlog.IsRemoved);
 
     public IReadOnlyList<IdentityCandidate> IdentityCandidates { get; }
+
+    /// <summary>The active library as the recommendation policy sees it. The policy decides which are eligible.</summary>
+    public IReadOnlyList<RecommendationCandidate> Candidates { get; }
 
     public IReadOnlyList<IdentityDecision> Decisions { get; }
 
@@ -110,7 +114,12 @@ public sealed class LibraryView
         var evidenceByGame = snapshot.Evidence.ToLookup(item => item.GameId);
         var attemptsByGame = snapshot.Attempts.ToLookup(attempt => attempt.GameId);
         var overrides = snapshot.Overrides.ToDictionary(item => (item.GameId, item.Trait), item => item.Value);
-        TraitFacts TraitFactsOf(Game game) => new(game, [.. copiesByGame[game.Id]], [.. evidenceByGame[game.Id].OrderBy(item => item.Source)]);
+        var firstImports = snapshot.Copies
+            .Where(copy => games.ContainsKey(copy.GameId))
+            .GroupBy(copy => copy.Platform, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Min(copy => games[copy.GameId].AddedAt), StringComparer.Ordinal);
+        bool ArrivedWithFirstImport(Game game) => copiesByGame[game.Id].Any(copy => game.AddedAt - firstImports[copy.Platform] < TimeSpan.FromHours(1));
+        TraitFacts TraitFactsOf(Game game) => new(game, [.. copiesByGame[game.Id]], [.. evidenceByGame[game.Id].OrderBy(item => item.Source)], ArrivedWithFirstImport(game));
         var taste = TraitPolicy.Taste(snapshot.Games.Select(TraitFactsOf));
         IReadOnlyList<TraitAssessment> TraitsOf(Game game) =>
         [
@@ -144,13 +153,18 @@ public sealed class LibraryView
             })
             .ToArray();
 
+        var traits = entries.ToDictionary(entry => entry.Id, entry => entry.Traits);
+        var candidates = facts
+            .Select(item => new RecommendationCandidate(item.Game, item.Copies, item.Curation, item.IsSuperseded, placements.GetValueOrDefault(item.Game.Id), traits[item.Game.Id]))
+            .ToArray();
+
         var keptSeparate = snapshot.Decisions
             .Where(decision => decision is { Kind: IdentityDecisionKind.KeepSeparate, IsReverted: false })
             .ToArray();
-        var candidates = IdentityMatching.FindCandidates(
+        var identityCandidates = IdentityMatching.FindCandidates(
             snapshot.Games.Where(game => !game.IsExcluded),
             (first, second) => keptSeparate.Any(decision => decision.Concerns(first, second)));
 
-        return new LibraryView(entries, backlog, candidates, [.. snapshot.Decisions.OrderByDescending(decision => decision.DecidedAt)], taste, now);
+        return new LibraryView(entries, backlog, identityCandidates, candidates, [.. snapshot.Decisions.OrderByDescending(decision => decision.DecidedAt)], taste, now);
     }
 }

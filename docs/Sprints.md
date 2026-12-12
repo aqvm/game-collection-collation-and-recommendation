@@ -62,13 +62,13 @@ Sprints are ordered capability increments, not calendar boxes. Each ends in work
 - [x] Evaluate metadata providers for coverage, license, attribution, caching, limits, and cost. See [provider evaluation](research/sprint-3-metadata-providers.md): Steam store and player tags, Wikidata, and IGDB with the person's own credentials; no AI step.
 - [x] Implement provider interfaces, evidence/provenance storage, and confidence aggregation.
 - [x] Implement low-priority prioritized research queue with resource budgets, pause/cancel, checkpoint, retry, and provider backoff.
-- [ ] Populate the six initial recommendation dimensions and tags.
+- [x] Populate the six initial recommendation dimensions and tags.
 - [x] Always retain a provisional assessment; flag very low confidence.
 - [x] Create game-level evidence and correction UI.
 - [x] Ensure user overrides persist across re-research and retain audit history.
 - [x] Add recommendation-readiness and low-confidence coverage reporting.
 
-**Progress (2026-12-12):** The six scales and their evidence are modelled in the domain (`Traits.cs`), and `TraitPolicy` v1 turns evidence into explained values with confidence. The Steam and Wikidata sources are built behind `IMetadataSource` and checked against live data. Evidence, attempts and corrections are stored (schema 9). The research queue runs after launch, backlog first, one request at a time, checkpointed after each request, and backs off when a source is busy. Each game's detail pane now has a "How it plays" section: the six scales, each with how sure the app is (a guess is drawn hollow), its strongest reasons, and the sources with when they were checked and a link to each. Any scale can be corrected with a slider. A correction is drawn in the accent colour, can be undone, can be reset to the researched value, and survives later research. The library overview reports how many games are described, how many are still partly guessed, and how many you have corrected, and offers "Research now". IGDB is built and connects on the Connections page with the person's own Twitch credentials. It adds genres, themes and measured time to beat, which settles the Commitment scale. Disconnecting deletes everything it told the app. Populating the dimensions is complete once IGDB has run across a real library.
+**Progress (2026-12-12):** The six scales and their evidence are modelled in the domain (`Traits.cs`), and `TraitPolicy` v1 turns evidence into explained values with confidence. The Steam and Wikidata sources are built behind `IMetadataSource` and checked against live data. Evidence, attempts and corrections are stored (schema 9). The research queue runs after launch, backlog first, one request at a time, checkpointed after each request, and backs off when a source is busy. Each game's detail pane now has a "How it plays" section: the six scales, each with how sure the app is (a guess is drawn hollow), its strongest reasons, and the sources with when they were checked and a link to each. Any scale can be corrected with a slider. A correction is drawn in the accent colour, can be undone, can be reset to the researched value, and survives later research. The library overview reports how many games are described, how many are still partly guessed, and how many you have corrected, and offers "Research now". IGDB is built and connects on the Connections page with the person's own Twitch credentials. It adds genres, themes and measured time to beat, which settles the Commitment scale. Disconnecting deletes everything it told the app. All three sources have now run across a real library, and nearly every game has evidence. That run also showed that two scales barely separate games: Neglect sits at or near its maximum for most games, with every never-played game from the first import at the same value, and Novelty clusters around the middle. Sprint 4's slider calibration addresses both.
 
 **Demo:** Add an obscure game, continue using the app smoothly while research runs, inspect its sources/confidence, correct a trait, and re-run research without losing the override.
 
@@ -76,15 +76,17 @@ Sprints are ordered capability increments, not calendar boxes. Each ends in work
 
 **Outcome:** The app gives one responsive, defensible recommendation rather than another overwhelming list.
 
-- [ ] Define calibrated slider semantics and deterministic scoring formula.
+- [x] Define calibrated slider semantics and deterministic scoring formula.
 - [ ] Implement eligibility gates for purgatory, never-recommend, lifecycle constraints, and inferior editions.
-- [ ] Combine slider fit, backlog intent, neglect, confidence, and revealed preferences.
+- [x] Combine slider fit, backlog intent, neglect, confidence, and revealed preferences.
 - [ ] Show one recommendation with trait metrics, evidence confidence, score contribution, and natural-language explanation.
 - [ ] Recompute when sliders change without displaying an alternative queue.
 - [ ] Implement rejection/cooldown and metadata-correction-aware feedback.
 - [ ] Attribute subsequent play as positive signal conservatively.
 - [ ] Store algorithm version and complete recommendation event for debugging.
 - [ ] Validate with golden libraries and adversarial edge cases.
+
+**Progress (2026-12-12):** `RecommendationPolicy` v1 chooses one game and explains every point (see [slider semantics and scoring](Recommendations%20and%20Research.md#slider-semantics-and-scoring-v1)). `TraitPolicy` v2 spreads Neglect over 15 years instead of two, and treats the age of a never-played game from a platform's first import as a guess. The policy has golden and edge-case tests and gives varied, sensible answers on a real library. All eligibility rules exist in the policy, but "never recommend" and rejections are not stored yet, and there is no Tonight page yet.
 
 **Demo:** Move an individual slider, see the single recommendation and explanation change for the stated reason, correct bad metadata, reject it, and receive a new eligible game.
 

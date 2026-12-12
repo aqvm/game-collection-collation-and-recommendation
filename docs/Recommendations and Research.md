@@ -28,6 +28,16 @@ Start deterministic and explainable. A candidate score combines:
 
 Persist the complete score breakdown and algorithm version for every recommendation. Do not begin with an opaque ML ranker. Personalization can later adjust documented weights and priors.
 
+## Slider semantics and scoring (v1)
+
+- **A slider that has not been moved counts for nothing.** It means "no preference", not "in the middle".
+- **Sliders are relative to the person's own library.** Each end means "the most like this of the games you own" (`TraitStandings`). Raw trait values bunch together, so aiming at them would hardly change the answer. Guesses are left out of the comparison.
+- **Fit:** up to 40 points per slider. A game that matches as well as a typical game gets none, a better match gains, and a worse one loses. Points shrink with uncertainty, so an unknown game counts as typical.
+- **Backlog:** up to 20 points by rank, plus 15 if pinned. One clear slider outweighs both.
+- **Taste:** up to 8 points for resembling what the person plays most, only when the familiar/novel slider has not been moved.
+- **Rejection:** the game is set aside for 16 hours. After that it loses up to 40 points, fading to none 14 days after the rejection.
+- **Set aside entirely:** purgatory, never recommend, removed from the backlog, done, abandoned, playtest, superseded, or no copy still available.
+
 ## Feedback semantics
 
 - **Play after recommendation:** positive outcome, subject to a reasonable attribution window.

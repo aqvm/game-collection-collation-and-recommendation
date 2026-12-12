@@ -11,7 +11,11 @@ public sealed record TasteProfile(IReadOnlyDictionary<string, double> TagWeights
 }
 
 /// <summary>Everything the trait policy may consider about one game.</summary>
-public sealed record TraitFacts(Game Game, IReadOnlyList<PlatformCopy> Copies, IReadOnlyList<GameEvidence> Evidence);
+/// <param name="ArrivedWithFirstImport">
+/// True when the game was already owned when its platform was first imported, so the date it was added says
+/// only that it has been owned at least that long.
+/// </param>
+public sealed record TraitFacts(Game Game, IReadOnlyList<PlatformCopy> Copies, IReadOnlyList<GameEvidence> Evidence, bool ArrivedWithFirstImport = false);
 
 /// <summary>
 /// Places a game on the six recommendation scales from named evidence. Every value is a weighted average of
@@ -21,12 +25,18 @@ public sealed record TraitFacts(Game Game, IReadOnlyList<PlatformCopy> Copies, I
 public static class TraitPolicy
 {
     /// <summary>Recorded with every assessment so a changed table is never mistaken for changed evidence.</summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     /// <summary>Evidence weight at which confidence reaches about two thirds.</summary>
     private const double ConfidenceScale = 1.0;
 
     private const int ReasonsShown = 4;
+
+    /// <summary>Neglect keeps growing to here. A shorter span would make most of an old library tie at the top.</summary>
+    private static readonly double LongestNeglectDays = 15 * 365.25;
+
+    /// <summary>How sure the app is about neglect when all it knows is the least time a game can have been owned.</summary>
+    private const double UnknownAcquisitionConfidence = 0.25;
 
     public static IReadOnlyList<Trait> All { get; } = Enum.GetValues<Trait>();
 
@@ -123,17 +133,21 @@ public static class TraitPolicy
         return Combine(Trait.Commitment, reasons);
     }
 
-    /// <summary>Neglect is a library fact, not research: it is always known with full confidence.</summary>
+    /// <summary>
+    /// Neglect is a library fact, not research. It is certain, except for a never-played game that was already
+    /// owned at the first import: nobody told the app when that one was acquired, so it is only a guess.
+    /// </summary>
     private static TraitAssessment Neglect(TraitFacts facts, DateTimeOffset now)
     {
         var lastPlayed = facts.Copies.Max(copy => copy.LastPlayedAt);
         var since = lastPlayed ?? facts.Game.AddedAt;
         var days = Math.Max(0, (now - since).TotalDays);
-        var description = lastPlayed is null
-            ? $"In your library {Elapsed.Span(now - since)}, never played"
-            : $"Last played {Elapsed.Ago(now - since)}";
-        var pull = Math.Clamp(Math.Log(1 + days) / Math.Log(1 + 730), 0, 1);
-        return new TraitAssessment(Trait.Neglect, pull, 1, [new TraitReason(description, EvidenceSource.Library, pull, 1)], Version);
+        var isFloor = lastPlayed is null && facts.ArrivedWithFirstImport;
+        var description = lastPlayed is not null
+            ? $"Last played {Elapsed.Ago(now - since)}"
+            : $"In your library {(isFloor ? "at least " : string.Empty)}{Elapsed.Span(now - since)}, never played";
+        var pull = Math.Clamp(Math.Log(1 + days) / Math.Log(1 + LongestNeglectDays), 0, 1);
+        return new TraitAssessment(Trait.Neglect, pull, isFloor ? UnknownAcquisitionConfidence : 1, [new TraitReason(description, EvidenceSource.Library, pull, 1)], Version);
     }
 
     /// <summary>

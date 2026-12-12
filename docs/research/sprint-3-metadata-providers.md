@@ -59,7 +59,7 @@ Two scales are computed from data the app already holds. Three need good tags. O
 ## IGDB as built
 
 - Login is Twitch's client-credentials flow. The secret travels only in the form body over HTTPS; the token is held in memory and renewed before it expires, or once after a 401.
-- Games are matched by Steam app ID through `external_games`, keeping only links whose `external_game_source` (or the older `category`) is 1, Steam's identifier. This value is taken from IGDB's enum documentation; confirm it with the first real run.
+- Games are matched by Steam app ID through `external_games`, keeping only links whose `external_game_source` (or the older `category`) is 1, Steam's identifier. This value is taken from IGDB's enum documentation, and the first real run matched nearly every Steam game with it.
 - Each batch of 50 games costs three requests (links, games, times to beat), spaced at least 350 ms apart.
 - Genres count fully, themes at 0.8, perspectives and modes at 0.5, and at most 12 keywords at 0.4. The "normally" time (falling back to "hastily") becomes the main-story time to beat, which settles the Commitment scale.
 - Games owned only outside Steam are not yet matched; matching by title needs care to avoid confident mistakes.

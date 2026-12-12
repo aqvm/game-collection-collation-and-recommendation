@@ -77,7 +77,7 @@
 - [ ] Complete Epic and GOG feasibility reports.
 - [ ] Select metadata sources after license/coverage evaluation.
 - [x] Define exact manual-import JSON schema and compatibility policy ([Manual Import](Manual%20Import.md), schema version 1).
-- [ ] Define recommendation slider scales and calibration examples.
+- [x] Define recommendation slider scales and calibration examples ([scoring v1](Recommendations%20and%20Research.md#slider-semantics-and-scoring-v1)).
 - [ ] Define opt-in crash-report provider and transmitted-data contract.
 - [ ] Confirm Apache-2.0 before first public source release.
 
