@@ -31,10 +31,7 @@ internal sealed class MainWindow : Window
         _shell = shell;
         DataContext = shell;
         Title = shell.IsSandbox ? "Game Library (sandbox)" : "Game Library";
-        Width = 1440;
-        Height = 900;
-        MinWidth = 1080;
-        MinHeight = 680;
+        WindowFit.Apply(this);
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
         DataTemplates.Add(new FuncDataTemplate<LibraryViewModel>((_, _) => new LibraryPage()));
