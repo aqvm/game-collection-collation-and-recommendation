@@ -103,7 +103,48 @@ public sealed class SteamServiceTests
         Assert.Equal(ConnectionHealth.Failing, (await steam.GetStatusAsync()).LastSync!.Health);
     }
 
-    private sealed class FakeSteamFactory(FakeSteam api) : ISteamApiFactory
+    [Fact]
+    public async Task Disconnecting_during_a_sync_leaves_no_games_behind()
+    {
+        await using var library = await TestLibrary.CreateAsync();
+        var api = new SlowSteam();
+        var steam = new SteamService(new FakeSteamFactory(api), new InMemoryVault(), library.Store, library.Store, library.Curation, library.State, library.Activity, library.Clock);
+        await steam.ConnectAsync("someone", "key");
+
+        var syncing = steam.SyncAsync();
+        await api.Asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var disconnecting = steam.DisconnectAsync(removeKey: true, removeData: true);
+        // The answer arrives whatever happens, as it would if it were already on the wire.
+        api.Answer.SetResult();
+        await disconnecting;
+        await syncing;
+
+        Assert.Empty((await library.State.RefreshAsync()).Entries);
+        var status = await steam.GetStatusAsync();
+        Assert.Null(status.Connection);
+        Assert.Null(status.LastSync);
+    }
+
+    /// <summary>Reports its games only when told to, and ignores cancellation.</summary>
+    private sealed class SlowSteam : ISteamApi
+    {
+        public TaskCompletionSource Asked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Answer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task<string> ResolveProfileAsync(string profile, CancellationToken cancellationToken) => Task.FromResult("76561190000000000");
+
+        public async Task<OwnershipObservation> GetOwnedGamesAsync(string steamId, CancellationToken cancellationToken)
+        {
+            Asked.SetResult();
+            await Answer.Task;
+            return new OwnershipObservation(Platforms.Steam, steamId, [new ObservedCopy("1", "Game", 0, null)], DateTimeOffset.UnixEpoch, "{}");
+        }
+
+        public Task<AchievementProgress?> GetAchievementsAsync(string steamId, string appId, CancellationToken cancellationToken) => Task.FromResult<AchievementProgress?>(null);
+    }
+
+    private sealed class FakeSteamFactory(ISteamApi api) : ISteamApiFactory
     {
         public ISteamApi Create(string apiKey) => api;
     }

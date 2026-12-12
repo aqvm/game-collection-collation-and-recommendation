@@ -58,12 +58,17 @@ public sealed class SteamService(
 
     public Task<ActivityStatus> SyncAsync() => activity.Start(SyncKind, "Syncing your Steam library", SyncAsync);
 
-    /// <summary>Unlinks Steam, optionally forgetting the key and deleting everything Steam reported.</summary>
+    /// <summary>
+    /// Unlinks Steam, optionally forgetting the key and deleting everything Steam reported. A sync already under way
+    /// could save games it is still waiting for, so it is stopped before anything is deleted. The link goes first, so
+    /// no new sync can start meanwhile.
+    /// </summary>
     public async Task DisconnectAsync(bool removeKey, bool removeData, CancellationToken cancellationToken = default)
     {
         if (removeKey) await vault.RemoveAsync(SteamConnection.KeyReference, cancellationToken).ConfigureAwait(false);
-        if (removeData) await ownership.DeletePlatformDataAsync(Platforms.Steam, cancellationToken).ConfigureAwait(false);
         await connections.SaveSteamAsync(null, cancellationToken).ConfigureAwait(false);
+        await activity.StopAsync(SyncKind).ConfigureAwait(false);
+        if (removeData) await ownership.DeletePlatformDataAsync(Platforms.Steam, cancellationToken).ConfigureAwait(false);
         await library.RefreshAsync(cancellationToken).ConfigureAwait(false);
     }
 
