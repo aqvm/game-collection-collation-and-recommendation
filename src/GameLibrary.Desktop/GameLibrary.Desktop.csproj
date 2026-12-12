@@ -1,18 +1,29 @@
-<Project Sdk="Uno.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0-desktop</TargetFramework>
-    <OutputType>Exe</OutputType>
-    <UnoSingleProject>true</UnoSingleProject>
-    <ApplicationTitle>Game Library</ApplicationTitle>
-    <ApplicationId>com.aqvm.gamelibrary</ApplicationId>
-    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
-    <ApplicationVersion>1</ApplicationVersion>
-    <ApplicationPublisher>Game Library contributors</ApplicationPublisher>
-    <Description>Local-first game library.</Description>
-    <UnoFeatures>CSharpMarkup;SkiaRenderer;</UnoFeatures>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>GameLibrary</AssemblyName>
+    <RootNamespace>GameLibrary.Desktop</RootNamespace>
+    <Description>The Game Library desktop application.</Description>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>0.2.0</Version>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\GameLibrary.Application\GameLibrary.Application.csproj" />
     <ProjectReference Include="..\GameLibrary.Infrastructure\GameLibrary.Infrastructure.csproj" />
+    <ProjectReference Include="..\GameLibrary.Integrations.Steam\GameLibrary.Integrations.Steam.csproj" />
+    <ProjectReference Include="..\GameLibrary.Integrations.Wikidata\GameLibrary.Integrations.Wikidata.csproj" />
+    <ProjectReference Include="..\GameLibrary.Integrations.Igdb\GameLibrary.Integrations.Igdb.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="Avalonia.Controls.ItemsRepeater" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GameLibrary.Desktop.Tests" />
   </ItemGroup>
 </Project>

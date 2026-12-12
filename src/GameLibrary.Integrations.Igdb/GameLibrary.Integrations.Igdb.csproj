@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>IGDB research source: genres, themes, keywords and time to beat, with the person's own Twitch credentials.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GameLibrary.Application\GameLibrary.Application.csproj" />
+  </ItemGroup>
+</Project>

@@ -11,7 +11,7 @@ Sprints are ordered capability increments, not calendar boxes. Each ends in work
 - [x] Pin current .NET LTS and dependencies; enable nullable types, analyzers, deterministic builds, formatting, and warnings policy.
 - [x] Create Domain/Application/Infrastructure/Desktop/test project boundaries.
 - [x] Render a small Uno C# Markup library shell from fake data; check keyboard/focus, virtualization approach, startup/package size, testability, and OS integration.
-- [x] Confirm or replace Uno using ADR-003 exit criteria—no parallel production prototypes.
+- [x] Confirm or replace Uno using ADR-003 exit criteria—no parallel production prototypes. (Later replaced by Avalonia in the Sprint 2 rewrite; see ADR-006.)
 - [x] Establish SQLite migration/recovery test and OS credential-vault abstraction.
 - [x] Add structured redacted logging, background job state model, and activity-panel skeleton.
 - [x] Write Steam capability/authorization report with sanitized fixtures.
@@ -40,29 +40,35 @@ Sprints are ordered capability increments, not calendar boxes. Each ends in work
 
 **Outcome:** The library remains correct when automation is incomplete and begins helping the user choose intentionally.
 
-- [ ] Implement versioned JSON import with schema, preview, validation, and transactional errors.
-- [ ] Implement UI-driven one-off manual game/copy entry.
-- [ ] Add confidence-based identity matching and merge/split review workflow.
-- [ ] Add edition/remaster/inferior/supersedes relationships.
-- [ ] Add explicit lifecycle states and conservative activity-derived suggestions.
-- [ ] Put every active game in a context-agnostic calculated backlog.
-- [ ] Support removal, restoration, manual priority, and reordering without losing calculated rank.
-- [ ] Add basic cover-art cache and responsive placeholders.
+- [x] Implement versioned JSON import with schema, preview, validation, and transactional errors.
+- [x] Implement UI-driven one-off manual game/copy entry.
+- [x] Add confidence-based identity matching and merge/split review workflow.
+- [x] Add edition/remaster/inferior/supersedes relationships.
+- [x] Add explicit lifecycle states and conservative activity-derived suggestions.
+- [x] Put every active game in a context-agnostic calculated backlog (ADR-007; explained score, `BacklogPolicy` v1).
+- [x] Support removal, restoration, manual priority, and reordering without losing calculated rank.
+- [x] Add basic cover-art cache and responsive placeholders.
 
 **Demo:** Import mixed manual data, resolve an ambiguous identity, relate a remaster, and curate a backlog without corrupting platform facts.
+
+**Reassessment (2026-09-08):** Implementation and regression coverage have progressed, but this sprint has not passed its desktop acceptance demo. See [the earlier assessment](research/sprint-2-reassessment.md).
+
+**Rewrite (2026-12-11):** The app was rewritten on Avalonia, with a new domain model (lifecycle provenance, a derived and explained backlog, reversible identity decisions). The demo journeys (import with preview, merge and undo, relate a remaster, pin, reorder, remove and restore) now run as automated headless UI tests. A live Steam account demo remains for the person to run. See [the rewrite assessment](research/sprint-2-rewrite.md).
 
 ## Sprint 3 — Metadata that knows the games
 
 **Outcome:** Games acquire useful recommendation traits passively, transparently, and without harming foreground performance.
 
-- [ ] Evaluate metadata providers for coverage, license, attribution, caching, limits, and cost.
-- [ ] Implement provider interfaces, evidence/provenance storage, and confidence aggregation.
-- [ ] Implement low-priority prioritized research queue with resource budgets, pause/cancel, checkpoint, retry, and provider backoff.
-- [ ] Populate the six initial recommendation dimensions and tags.
-- [ ] Always retain a provisional assessment; flag very low confidence.
-- [ ] Create game-level evidence and correction UI.
-- [ ] Ensure user overrides persist across re-research and retain audit history.
-- [ ] Add recommendation-readiness and low-confidence coverage reporting.
+- [x] Evaluate metadata providers for coverage, license, attribution, caching, limits, and cost. See [provider evaluation](research/sprint-3-metadata-providers.md): Steam store and player tags, Wikidata, and IGDB with the person's own credentials; no AI step.
+- [x] Implement provider interfaces, evidence/provenance storage, and confidence aggregation.
+- [x] Implement low-priority prioritized research queue with resource budgets, pause/cancel, checkpoint, retry, and provider backoff.
+- [x] Populate the six initial recommendation dimensions and tags.
+- [x] Always retain a provisional assessment; flag very low confidence.
+- [x] Create game-level evidence and correction UI.
+- [x] Ensure user overrides persist across re-research and retain audit history.
+- [x] Add recommendation-readiness and low-confidence coverage reporting.
+
+**Progress (2026-12-12):** The six scales and their evidence are modelled in the domain (`Traits.cs`), and `TraitPolicy` v1 turns evidence into explained values with confidence. The Steam and Wikidata sources are built behind `IMetadataSource` and checked against live data. Evidence, attempts and corrections are stored (schema 9). The research queue runs after launch, backlog first, one request at a time, checkpointed after each request, and backs off when a source is busy. Each game's detail pane now has a "How it plays" section: the six scales, each with how sure the app is (a guess is drawn hollow), its strongest reasons, and the sources with when they were checked and a link to each. Any scale can be corrected with a slider. A correction is drawn in the accent colour, can be undone, can be reset to the researched value, and survives later research. The library overview reports how many games are described, how many are still partly guessed, and how many you have corrected, and offers "Research now". IGDB is built and connects on the Connections page with the person's own Twitch credentials. It adds genres, themes and measured time to beat, which settles the Commitment scale. Disconnecting deletes everything it told the app. All three sources have now run across a real library, and nearly every game has evidence. That run also showed that two scales barely separate games: Neglect sits at or near its maximum for most games, with every never-played game from the first import at the same value, and Novelty clusters around the middle. Sprint 4's slider calibration addresses both.
 
 **Demo:** Add an obscure game, continue using the app smoothly while research runs, inspect its sources/confidence, correct a trait, and re-run research without losing the override.
 
@@ -70,15 +76,17 @@ Sprints are ordered capability increments, not calendar boxes. Each ends in work
 
 **Outcome:** The app gives one responsive, defensible recommendation rather than another overwhelming list.
 
-- [ ] Define calibrated slider semantics and deterministic scoring formula.
-- [ ] Implement eligibility gates for purgatory, never-recommend, lifecycle constraints, and inferior editions.
-- [ ] Combine slider fit, backlog intent, neglect, confidence, and revealed preferences.
-- [ ] Show one recommendation with trait metrics, evidence confidence, score contribution, and natural-language explanation.
-- [ ] Recompute when sliders change without displaying an alternative queue.
-- [ ] Implement rejection/cooldown and metadata-correction-aware feedback.
-- [ ] Attribute subsequent play as positive signal conservatively.
-- [ ] Store algorithm version and complete recommendation event for debugging.
-- [ ] Validate with golden libraries and adversarial edge cases.
+- [x] Define calibrated slider semantics and deterministic scoring formula.
+- [x] Implement eligibility gates for purgatory, never-recommend, lifecycle constraints, and inferior editions.
+- [x] Combine slider fit, backlog intent, neglect, confidence, and revealed preferences.
+- [x] Show one recommendation with trait metrics, evidence confidence, score contribution, and natural-language explanation.
+- [x] Recompute when sliders change without displaying an alternative queue.
+- [x] Implement rejection/cooldown and metadata-correction-aware feedback.
+- [x] Attribute subsequent play as positive signal conservatively.
+- [x] Store algorithm version and complete recommendation event for debugging.
+- [x] Validate with golden libraries and adversarial edge cases.
+
+**Progress (2026-12-12):** `RecommendationPolicy` v1 chooses one game and explains every point (see [slider semantics and scoring](Recommendations%20and%20Research.md#slider-semantics-and-scoring-v1)). `TraitPolicy` v2 spreads Neglect over 15 years instead of two, and treats the age of a never-played game from a platform's first import as a guess. The policy has golden and edge-case tests and gives varied, sensible answers on a real library. The Tonight page shows the one game, a plain-language reason, what counted, and its six scales, which can be corrected in place. Sliders recompute the answer at once. "Not tonight", "I'll play this" and "Never suggest it" are stored with everything that produced the answer (schema 10), and each can be undone. "Never" can also be reversed in Settings. A rejection straight after a correction rests the game without counting against it later. A Steam sync credits an accepted pick only if playtime grew and the last session fell within three days. That credit is recorded and shown, but does not change scores yet. The sprint's demo runs as automated UI tests. It remains for the person to try the page on their own library.
 
 **Demo:** Move an individual slider, see the single recommendation and explanation change for the stated reason, correct bad metadata, reject it, and receive a new eligible game.
 
@@ -91,9 +99,8 @@ Sprints are ordered capability increments, not calendar boxes. Each ends in work
 - [ ] Add genre radar by playtime and by count.
 - [ ] Add backlog, recommendation-dimension coverage, and ownership-by-platform visualizations.
 - [ ] Add accessible tables, filters, definitions, confidence, and duplicate policies for charts.
-- [ ] Establish visual language, motion primitives, optional sound design, and satisfying interaction states.
 - [ ] Add reduced-motion, mute/volume, keyboard, focus, contrast, and screen-reader acceptance checks.
-- [ ] Measure scrolling, animation frame time, memory, artwork cache, and time-to-interactive.
+- [ ] Measure scrolling, memory, artwork cache, and time-to-interactive.
 
 **Demo:** Repeated launches rotate non-repetitive, sourced insights; charts agree with filtered library facts; all delight features respect accessibility controls.
 
@@ -137,7 +144,59 @@ Sprints are ordered capability increments, not calendar boxes. Each ends in work
 
 **Demo:** A fresh Windows user installs, imports, understands active background work, exports diagnostics, restores a backup, and uninstalls cleanly.
 
+## Planned, position not yet decided
+
+### Interaction feel ("juice")
+
+**Outcome:** The app is fun simply to touch. Everything a person does gets an immediate, physical answer, and the moments that matter feel like they matter.
+
+Today motion is a 3-pixel lift on cover hover and a few short fades. Panes and dialogs appear at once, a dragged backlog row does not move, and finishing a game looks the same as editing a note.
+
+- [ ] Define the feel: a small set of springs, durations and distances in `Motion`, so every surface moves alike.
+- [ ] **First slice, tried by the person before going further:** covers that tilt and catch light under the pointer, backlog rows that lift and make room while dragged, and a real moment when a game is marked done.
+- [ ] Presses, toggles, chips and sliders that respond the instant they are touched.
+- [ ] Continuity: a cover travels into the detail pane, and panes, dialogs and notifications arrive from somewhere.
+- [ ] The Tonight reveal: the pick arrives with anticipation, and turning it down visibly sends it away.
+- [ ] Something to do just for fun, such as shuffling the library.
+- [ ] Optional sound, off by default, with volume and mute.
+- [ ] Reduced motion gives every moment a still equivalent. Keyboard, focus and screen-reader behaviour is unchanged.
+- [ ] Measure frame time while dragging and scrolling a real library. Motion never delays input.
+
+**Demo:** Someone who does not care about backlogs picks up the mouse and plays with the app for a minute. With reduced motion on, nothing is lost but the movement.
+
+**Depends on:** nothing. The Tonight reveal needs Sprint 4.
+
+### The full experience: missing DLC
+
+**Outcome:** Before starting a game, the person can see whether it has gameplay-meaningful DLC they do not own, and about what completing it would cost at full price.
+
+**Feasibility gate, first.** What was checked on 2026-12-12:
+
+| Need | Finding |
+|---|---|
+| Which DLC a game has | Available. The store's `appdetails` lists DLC app IDs without a key. |
+| Base price of each DLC | Available. `IStoreBrowseService/GetItems`, which the app already uses for tags, returns price, description, release date and review count for up to 50 items a call. |
+| Whether DLC is gameplay or cosmetic | No source says so directly. Steam gives the parent game's tags to its DLC, so tags do not help. Names and descriptions do ("expansion", "story pack" against "portrait", "soundtrack"). IGDB separates expansions from other DLC. |
+| **Which DLC the person owns** | **Unproven, and the sprint depends on it.** Steam's owned-games list leaves DLC out. `IStoreBrowseService/GetDLCForApps` is described by others as returning owned DLC, but refuses anonymous calls and has not been tried with a person's key. The fallbacks are reading Steam's local files, or the person ticking what they own. Never a Steam password or browser cookie. |
+
+- [ ] Settle DLC ownership and record the terms. If nothing automatic works, decide whether ticking by hand is worth shipping.
+- [ ] Model DLC as belonging to a game, never as a library game of its own. Keep the observed price with its currency, country and date.
+- [ ] `DlcPolicy`: gameplay, cosmetic or unsure, with the reason shown. The person's correction wins and survives later checks.
+- [ ] Avoid counting twice: season passes and bundles that contain other DLC, free DLC, unreleased DLC, and DLC no longer sold.
+- [ ] Flag games with missing gameplay DLC on their cover, with a library filter.
+- [ ] In the detail pane: what is owned, what is missing, each base price, and the total, labelled as an estimate with its date.
+- [ ] On Tonight: say when the pick has missing gameplay DLC. Never hide a game for it unless the person asks.
+- [ ] Refresh through the research queue, backlog first, with the same politeness rules.
+
+**Demo:** Open a strategy game with many expansions, see which gameplay DLC is missing and what it costs at full price, correct one misjudged item, and watch the flag and total update.
+
+**Later, not in this sprint:** checking sales and suggesting when to complete a game. Platforms other than Steam.
+
+**Depends on:** the research queue (Sprint 3).
+
 ## Later increments
+
+- [ ] Sale watching for missing DLC, with suggestions for when to complete a game.
 
 - [ ] macOS build, vault, packaging, launcher discovery, accessibility, and release validation.
 - [ ] Linux build, Wayland/X11 validation, vault, packaging, and launcher discovery.

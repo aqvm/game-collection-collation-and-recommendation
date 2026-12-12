@@ -13,10 +13,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet restore GameLibrary.sln
-      - run: dotnet format GameLibrary.sln --verify-no-changes --no-restore
-      - run: dotnet build GameLibrary.sln --configuration Release --no-restore
-      - run: dotnet test GameLibrary.sln --configuration Release --no-build
+      - run: dotnet restore GameLibrary.slnx
+      - run: dotnet format GameLibrary.slnx --verify-no-changes --no-restore
+      - run: dotnet build GameLibrary.slnx --configuration Release --no-restore
+      - run: dotnet test GameLibrary.slnx --configuration Release --no-build
 
   secrets:
     runs-on: ubuntu-latest

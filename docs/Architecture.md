@@ -1,27 +1,27 @@
 # Architecture
 
-## Proposed stack
+## Stack
 
-| Concern | Provisional choice | Reason |
+| Concern | Choice | Reason |
 |---|---|---|
-| Language/runtime | Current .NET LTS and C# | Familiar, readable, efficient, mature async/networking/testing ecosystem |
-| Desktop UI | Uno Platform using C# Markup, no XAML | Cross-platform .NET with fluent code-defined UI; avoids bundled Chromium and XML |
-| UI fallback | Avalonia code-only | Mature desktop focus and full C# UI API if Uno proves unsuitable |
-| Persistence | SQLite behind repository interfaces | Local, portable, transactional, inspectable, mature migrations |
-| Secrets | OS credential vault through platform adapters | Do not store passwords or raw secrets in SQLite/configuration |
-| Background work | Bounded in-process job scheduler initially | Low operational complexity; explicit resource and concurrency budgets |
-| Diagnostics | Structured local logs with redaction | Exportable support bundles and opt-in crash reporting |
-| Tests | xUnit plus focused integration/UI tooling selected with framework | Strong .NET ecosystem; behavior-first testing |
+| Language/runtime | .NET 10 and C#, central package management, `.slnx` | Familiar, readable, efficient, mature async/networking/testing ecosystem |
+| Desktop UI | Avalonia 12, code-only (no XAML), Fluent dark theme | Desktop-first, renders identically on every OS through Skia, mature headless testing; see ADR-006 |
+| View models | CommunityToolkit.Mvvm source generators | Observable properties and commands without boilerplate |
+| Persistence | SQLite through Microsoft.Data.Sqlite behind store ports | Local, portable, transactional, inspectable; numbered migrations with automatic backup |
+| Secrets | Windows Credential Manager behind `ISecretVault`; in-memory vault for sandboxes | Raw secrets never reach SQLite, configuration or logs |
+| Background work | `ActivityCenter`: named, cancellable activities with progress and outcome | Low operational complexity; every job explains itself |
+| Diagnostics | Structured local log with allow-listed fields | No titles, keys or personal data in logs |
+| Tests | xUnit v3; Avalonia.Headless with Skia for real UI tests and screenshots | Behaviour-first; the UI is exercised, not mocked |
 
-> [!decision] ADR-001 — Provisional UI framework
-> Use Uno Platform with C# Markup for the first vertical slice. Do not create XAML files. Keep domain, application, persistence, and connectors free of Uno references. Reconsider only if a concrete blocker appears in accessibility, desktop performance, packaging, charting, native integration, or maintainability. This is a decision with an exit strategy, not an A/B framework project.
+> [!decision] ADR-006 — Avalonia code-only replaces Uno
+> The desktop UI is Avalonia with UI defined in C#: a small markup layer (`Markup/Ui.cs`, `Markup/View.cs`) gives typed, compiled bindings and a fluent style without XAML. Domain, Application, Infrastructure and Integrations projects have no UI dependency. See [Risks and Decisions](Risks%20and%20Decisions.md#adr-006--avalonia-code-only-desktop-ui) for the reasons.
 
 ## Why not the familiar .NET alternatives?
 
 - WPF, WinForms, and WinUI 3 are Windows-only.
 - .NET MAUI officially targets Windows and macOS desktop but not Linux.
-- MAUI Blazor and Tauri use webviews; Tauri does not bundle Chromium, but a web UI/backend split is unnecessary here.
-- Avalonia remains credible, but its ecosystem is primarily XAML-oriented even though code-only applications are supported.
+- MAUI Blazor and Tauri use webviews; a web UI/backend split is unnecessary here.
+- Uno Platform was the first choice (ADR-003). It worked, but its desktop target layered a WinUI-shaped API over Skia, its code-only UI was a secondary path to XAML, and the project had no practical way to test its UI. Avalonia offers the same reach with a desktop-first API and first-class headless testing.
 - Crystal lacks a comparably mature cross-platform desktop, packaging, secure-storage, and testing ecosystem for this project.
 
 ## Logical architecture
@@ -43,14 +43,17 @@ flowchart LR
 
 Dependencies point inward. The domain layer knows nothing about UI frameworks, SQLite, HTTP, or launcher files.
 
-## Suggested solution boundaries
+## Solution boundaries
 
-- `Domain`: entities, value objects, domain events, matching and recommendation policies.
-- `Application`: commands/queries, orchestration, authorization boundaries, job definitions.
-- `Infrastructure`: SQLite, migrations, HTTP, file parsing, logging, credential-vault adapters.
-- `Integrations.*`: one independently testable package per platform/provider.
-- `Desktop`: composition root and code-defined UI.
-- `Tests.*`: unit, contract, integration, architecture, and UI test projects.
+- `GameLibrary.Domain`: games, copies, lifecycle with provenance, backlog curation, identity decisions and relationships, plus pure policies (lifecycle suggestions, backlog score, preferred copy, identity matching). No I/O.
+- `GameLibrary.Application`: use-case services (library, curation, identity, import, Steam, artwork, activity) and the ports they need. `LibraryState` holds one immutable `LibraryView` snapshot and raises a change event after each write.
+- `GameLibrary.Infrastructure`: SQLite store and migrations (including the legacy path), credential vaults, artwork cache, redacted logging, profiles.
+- `GameLibrary.Integrations.Steam`: the Steam Web API client, behind `ISteamClient`.
+- `GameLibrary.Desktop`: the composition root (`Composition/AppServices.cs`), design tokens and theme (`Design/`), the markup layer (`Markup/`), the shell (navigation, undo, toasts, dialogs, activity bar) and one folder per feature page.
+- `tests/GameLibrary.Tests`: domain, persistence, import, identity and Steam tests against temporary databases and fixtures.
+- `tests/GameLibrary.Desktop.Tests`: headless UI tests and screenshots over a synthetic library.
+
+Later sprints extend these seams rather than replacing them. Metadata research adds an Application service with its own ports and an Integrations project per provider. Recommendations add a Domain policy beside `BacklogPolicy` that reads the same `LibraryView`. Insights add a read-only feature page.
 
 Start with a modular monolith. Do not introduce services, a local HTTP server, message brokers, or plugin loading until a demonstrated need exists.
 
@@ -75,7 +78,8 @@ Validate Windows first. Later release engineering should produce signed, self-co
 
 ## Primary references
 
-- [Uno Platform documentation and C# Markup](https://platform.uno/docs/articles/intro.html)
+- [Avalonia documentation](https://docs.avaloniaui.net/)
+- [Avalonia headless testing](https://docs.avaloniaui.net/docs/concepts/headless/)
 - [Avalonia code-only UI](https://docs.avaloniaui.net/docs/fundamentals/coded-ui)
 - [.NET MAUI supported platforms](https://learn.microsoft.com/en-us/dotnet/maui/supported-platforms)
 - [Tauri architecture and system webviews](https://v2.tauri.app/concept/architecture/)

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Wikidata research source: genres for games, matched by platform identifiers.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GameLibrary.Application\GameLibrary.Application.csproj" />
+  </ItemGroup>
+</Project>

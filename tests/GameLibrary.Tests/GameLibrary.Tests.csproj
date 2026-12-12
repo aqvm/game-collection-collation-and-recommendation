@@ -1,9 +1,25 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><IsPackable>false</IsPackable><IsTestProject>true</IsTestProject></PropertyGroup>
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CA1707;CA1861;xUnit1051</NoWarn>
+  </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
-    <PackageReference Include="xunit" Version="2.9.2" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2"><PrivateAssets>all</PrivateAssets></PackageReference>
+    <ProjectReference Include="..\..\src\GameLibrary.Infrastructure\GameLibrary.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\GameLibrary.Integrations.Steam\GameLibrary.Integrations.Steam.csproj" />
+    <ProjectReference Include="..\..\src\GameLibrary.Integrations.Wikidata\GameLibrary.Integrations.Wikidata.csproj" />
+    <ProjectReference Include="..\..\src\GameLibrary.Integrations.Igdb\GameLibrary.Integrations.Igdb.csproj" />
   </ItemGroup>
-  <ItemGroup><ProjectReference Include="..\..\src\GameLibrary.Domain\GameLibrary.Domain.csproj" /><ProjectReference Include="..\..\src\GameLibrary.Infrastructure\GameLibrary.Infrastructure.csproj" /></ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\fixtures\**\*" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\docs\research\steam-owned-games.fixture.json" Link="fixtures\steam-owned-games.fixture.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

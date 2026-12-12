@@ -10,7 +10,7 @@
 | Metadata research is costly, slow, or low quality | High / High | Tiered providers, low-priority budgets, provenance, confidence, overrides, incremental queue |
 | Recommendation feels arbitrary | Medium / High | Deterministic baseline, complete score explanation, golden scenarios, feedback semantics |
 | Background work harms responsiveness | Medium / High | Fast cached shell, bounded scheduler, cancellation, instrumentation, measured budgets |
-| Cross-platform UI/packaging friction | Medium / High | Isolated UI/OS adapters; Windows first; only claim platforms covered by CI/release tests |
+| Cross-platform UI/packaging friction | Low / High | Avalonia renders identically through Skia; isolated OS adapters; Windows first; only claim platforms covered by CI/release tests |
 | “UI juice” harms accessibility or performance | Medium / Medium | Reduced motion/sound controls, interruptible animation, semantic UI, frame-time checks |
 | Documentation becomes token-heavy/stale | Medium / Medium | Hub-and-spoke notes, sprint-scoped reading, link checks, compact decisions, milestone pruning |
 | External services change without notice | High / Medium | Contract fixtures, capability health, graceful degradation, connector versioning |
@@ -33,13 +33,28 @@
 
 ### ADR-003 — Uno Platform with C# Markup
 
-- **Status:** Proposed, validate during the first vertical slice
+- **Status:** Superseded by ADR-006 (2026-12-11)
 - **Decision:** Use Uno code-defined UI without XAML. Keep UI replaceable through project boundaries.
 - **Reason:** Meets C#, cross-platform, non-Electron, and no-XML preferences.
 - **Revisit if:** Desktop accessibility, library virtualization, charting, startup/package size, Windows integration, Linux/macOS viability, or testing is materially inadequate.
 - **Fallback:** Avalonia code-only; accepting its documentation ecosystem rather than adopting XAML by default.
 
 **Validation evidence (2026-07-11):** Uno 6.5.36 compiles against .NET 10 desktop. A C#-only shell renders a 2,500-item local `ListView`, keyboard-focusable search, and activity panel. The domain/application/infrastructure projects have no Uno dependency. No exit criterion was triggered; no competing production prototype was created.
+
+### ADR-006 — Avalonia code-only desktop UI
+
+- **Status:** Accepted (2026-12-11)
+- **Decision:** Replace Uno with Avalonia 12, UI written in C# without XAML, using ADR-003's own fallback.
+- **Reason:** Avalonia is desktop-first: its controls, layout, styling and input model were designed for the desktop and render the same on Windows, macOS and Linux through Skia. Its headless platform runs the real UI in tests and renders screenshots, so journeys such as merge, reorder and undo are verified automatically rather than by hand. Code-only UI is fully supported. A thin markup layer gives typed, compiled bindings, and design tokens give one source of truth for colour, spacing, type and motion.
+- **Consequences:** Most Avalonia examples are XAML, so code-only patterns are documented in `Markup/`. Compiled binding expressions cannot contain comparisons or casts; converters are used instead. Uno's broader targets (WebAssembly, mobile) are given up, and they were never goals.
+- **Evidence:** 21 headless UI tests cover every page and journey. Screenshots of each page are reviewed with each change.
+
+### ADR-007 — Every active game starts in the backlog
+
+- **Status:** Accepted (2026-12-11)
+- **Decision:** The backlog is derived, not stored: every game that is not excluded or removed is a member, ranked by `BacklogPolicy`. Only the person's choices (pin position, removal time) are stored.
+- **Reason:** Matches the product intent. A derived order cannot drift out of date, and every point of the score is explained.
+- **Consequences:** The legacy opt-in backlog order is not carried over by the migration. Legacy lifecycle states are kept but marked as inferred, so the person can confirm them.
 
 ### ADR-004 — Permissive open-source license
 
@@ -56,13 +71,13 @@
 
 ## Open decisions
 
-- [ ] Confirm Uno after the first real screen and architecture checks; record concrete evidence, not taste alone.
-- [ ] Select SQLite library, migration mechanism, and OS vault abstraction.
+- [x] ~~Confirm Uno after the first real screen and architecture checks.~~ Replaced by Avalonia (ADR-006).
+- [x] Select SQLite library, migration mechanism, and OS vault abstraction: Microsoft.Data.Sqlite, numbered in-code migrations with a backup before upgrade, `ISecretVault` over Windows Credential Manager.
 - [ ] Complete Steam authentication/data capability decision.
 - [ ] Complete Epic and GOG feasibility reports.
 - [ ] Select metadata sources after license/coverage evaluation.
-- [ ] Define exact manual-import JSON schema and compatibility policy.
-- [ ] Define recommendation slider scales and calibration examples.
+- [x] Define exact manual-import JSON schema and compatibility policy ([Manual Import](Manual%20Import.md), schema version 1).
+- [x] Define recommendation slider scales and calibration examples ([scoring v1](Recommendations%20and%20Research.md#slider-semantics-and-scoring-v1)).
 - [ ] Define opt-in crash-report provider and transmitted-data contract.
 - [ ] Confirm Apache-2.0 before first public source release.
 

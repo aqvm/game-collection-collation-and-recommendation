@@ -9,6 +9,7 @@
 - [[docs/Architecture|Architecture and technology decisions]]
 - [[docs/Data Model|Domain and data model]]
 - [[docs/Integrations|Platform integration strategy]]
+- [[docs/Manual Import|Manual ownership import schema]]
 - [[docs/Recommendations and Research|Recommendations and metadata research]]
 - [[docs/Experience and Visualizations|Experience, statistics, and visualizations]]
 - [[docs/Security and Privacy|Security and privacy]]
@@ -21,11 +22,12 @@
 | Area | Status | Next decision or result |
 |---|---|---|
 | Product discovery | Complete for initial planning | Validate assumptions with working software |
-| Repository | Git initialized; planning only | Begin Sprint 0 on an implementation branch |
-| UI stack | Proposed | Uno Platform with C# Markup; validate with a minimal vertical slice |
-| First connector | Proposed | Steam feasibility and import |
+| Repository | Sprint 2 rewrite on `sprint-2-identity-and-backlog` (pre-rewrite work kept on `backup/sprint-2-before-rewrite`) | Live Steam demo, then promote |
+| UI stack | Avalonia 12, code-only (ADR-006), with headless UI tests and screenshots | Screen-reader pass and large-library measurement |
+| First connector | Steam import, offline cache, and fixture tests implemented | Live-account demo remains unverified |
 | Epic and GOG | Unproven | Complete documented feasibility investigations |
-| Recommendation system | Designed conceptually | Establish explainable baseline scoring |
+| Manual ownership and identity | JSON import with preview, manual entry, reversible merge/split/keep-separate, relationships, explained backlog | See the [rewrite assessment](docs/research/sprint-2-rewrite.md) |
+| Recommendation system | Designed conceptually; not implemented | Sprint 3 metadata evidence and provider evaluation, then baseline scoring |
 
 ## Product outcomes
 
