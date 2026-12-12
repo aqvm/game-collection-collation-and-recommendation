@@ -53,6 +53,7 @@ internal sealed class UiSession : IAsyncDisposable
             FetchArtworkInBackground = false,
             ResearchInBackground = false,
             ResearchSources = [new SyntheticResearch()],
+            VerifyIgdb = (credentials, _) => credentials.ClientSecret == "wrong" ? throw new Application.Research.IgdbCredentialsRejectedException() : Task.CompletedTask,
         });
 
         await shell.OpenAsync();

@@ -54,8 +54,15 @@ Two scales are computed from data the app already holds. Three need good tags. O
 
 - **Steam Web API Terms of Use** (July 2010): at most 100,000 calls a day; Steam data may be shown to end users for their personal use; the app must not suggest that Valve endorses it. These calls fall under the terms the person already accepted for their key.
 - **Wikidata licensing:** structured data is CC0 (public domain), and no attribution is required. Query service limits: 60 seconds of processing per client per minute, 5 parallel queries per IP, and "429" replies with `Retry-After` must be honoured.
+- **IGDB and the Twitch Developer Services Agreement** (last modified 4 December 2024; read 12 December 2026): IGDB is free for non-commercial use. Keys must be kept secret and may not be shared. Rate limits must not be exceeded or worked around; IGDB allows 4 requests a second and 8 open at once. Displays of the data need a clear path to the source and appropriate attribution, so every IGDB reason names IGDB and each game links to its IGDB page. Twitch data must be deleted on termination or on request, so disconnecting IGDB deletes everything it told the app. Evidence from each source is kept separately and attributed, never blended into a single unattributed list.
+
+## IGDB as built
+
+- Login is Twitch's client-credentials flow. The secret travels only in the form body over HTTPS; the token is held in memory and renewed before it expires, or once after a 401.
+- Games are matched by Steam app ID through `external_games`, keeping only links whose `external_game_source` (or the older `category`) is 1, Steam's identifier. This value is taken from IGDB's enum documentation; confirm it with the first real run.
+- Each batch of 50 games costs three requests (links, games, times to beat), spaced at least 350 ms apart.
+- Genres count fully, themes at 0.8, perspectives and modes at 0.5, and at most 12 keywords at 0.4. The "normally" time (falling back to "hastily") becomes the main-story time to beat, which settles the Commitment scale.
+- Games owned only outside Steam are not yet matched; matching by title needs care to avoid confident mistakes.
 
 ## Still to confirm
-
-- The exact current wording of the IGDB terms, before its adapter ships.
 - The Wikimedia User-Agent policy. The app sends a generic `GameLibrary/0.2 (+local desktop app)` and no personal contact details.

@@ -294,6 +294,14 @@ public static class TraitPolicy
             ["Soulslike"] = "Souls-like",
             ["Deck-building game"] = "Deckbuilding",
             ["Interactive fiction"] = "Visual Novel",
+            ["Massively Multiplayer Online (MMO)"] = "MMORPG",
+            ["Point-and-click"] = "Point & Click",
+            ["Bird view / Isometric"] = "Isometric",
+            ["Science fiction"] = "Sci-fi",
+            ["Single player"] = "Singleplayer",
+            ["Co-operative"] = "Co-op",
+            ["Quiz/Trivia"] = "Trivia",
+            ["Roguelite video game"] = "Roguelite",
         };
 
         public static string Canonical(string name)

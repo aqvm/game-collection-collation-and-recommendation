@@ -93,7 +93,14 @@ public sealed class ResearchService(
     private async Task<string> RunAsync(IActivityProgress progress)
     {
         var view = library.Current;
-        var plan = _sources.Select(source => (source, due: Due(source, view))).Where(item => item.due.Count > 0).ToArray();
+        var ready = new List<IMetadataSource>();
+        foreach (var source in _sources)
+        {
+            if (await source.IsReadyAsync(progress.Cancellation).ConfigureAwait(false))
+                ready.Add(source);
+        }
+
+        var plan = ready.Select(source => (source, due: Due(source, view))).Where(item => item.due.Count > 0).ToArray();
         var total = plan.Sum(item => item.due.Count);
         if (total == 0)
             return "Every game is up to date.";
@@ -101,11 +108,20 @@ public sealed class ResearchService(
         progress.Phase("Looking games up", total);
         var described = new HashSet<GameId>();
         var unreachable = new List<EvidenceSource>();
+        var refusals = new List<string>();
         foreach (var (source, due) in plan)
         {
             progress.Phase($"Asking {Name(source.Source)}", total);
-            if (!await ResearchAsync(source, due, described, progress).ConfigureAwait(false))
-                unreachable.Add(source.Source);
+            try
+            {
+                if (!await ResearchAsync(source, due, described, progress).ConfigureAwait(false))
+                    unreachable.Add(source.Source);
+            }
+            catch (SourceRefusedException refused)
+            {
+                refusals.Add(refused.Message);
+            }
+
             await library.RefreshAsync(progress.Cancellation).ConfigureAwait(false);
         }
 
@@ -113,9 +129,9 @@ public sealed class ResearchService(
         var outcome = described.Count == games
             ? $"Found evidence for {Presentation(games)}."
             : $"Found evidence for {described.Count:N0} of {Presentation(games)}; the rest are not described by these sources yet.";
-        return unreachable.Count == 0
-            ? outcome
-            : $"{outcome} {string.Join(" and ", unreachable.Select(Name))} could not be reached and will be tried again later.";
+        if (unreachable.Count > 0)
+            outcome += $" {string.Join(" and ", unreachable.Select(Name))} could not be reached and will be tried again later.";
+        return refusals.Count == 0 ? outcome : $"{outcome} {string.Join(" ", refusals)}";
     }
 
     /// <summary>Asks one source about its due games, batch by batch. Returns false if the source had to be given up.</summary>

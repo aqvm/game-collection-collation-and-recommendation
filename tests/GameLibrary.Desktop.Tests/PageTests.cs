@@ -337,4 +337,39 @@ public sealed class PageTests
         Assert.True(library.ResearchNowCommand.CanExecute(null));
         Assert.Equal(requests, session.Network.Requests);
     }
+
+    [AvaloniaFact]
+    public async Task Igdb_is_connected_with_checked_credentials_and_disconnecting_forgets_them()
+    {
+        await using var session = await UiSession.OpenAsync();
+        await session.GoAsync(Destination.Connections);
+        var connections = session.Shell.Connections!;
+        await connections.LoadAsync();
+        await session.SettleAsync(() => connections.IgdbHeadline == "Not connected");
+        Assert.True(session.Find<Border>("IgdbCard").IsEffectivelyVisible);
+        Assert.False(connections.ConnectIgdbCommand.CanExecute(null));
+
+        connections.IgdbClientId = "synthetic-client-7f3a";
+        connections.IgdbSecret = "wrong";
+        connections.AcceptedIgdbTerms = true;
+        await connections.ConnectIgdbCommand.ExecuteAsync(null);
+        await session.SettleAsync(() => connections.IgdbError is not null);
+        Assert.StartsWith("Twitch rejected", connections.IgdbError, StringComparison.Ordinal);
+        Assert.False(connections.IsIgdbConnected);
+
+        connections.IgdbSecret = "synthetic-secret";
+        await connections.ConnectIgdbCommand.ExecuteAsync(null);
+        await session.SettleAsync(() => connections.IsIgdbConnected);
+        Assert.Equal("Connected with client ID …7f3a", connections.IgdbHeadline);
+        Assert.Equal(string.Empty, connections.IgdbSecret);
+        Assert.Equal("synthetic-secret", await session.Services.Vault.GetAsync(Application.Research.IgdbCredentials.SecretReference, default));
+        var card = session.Find<Border>("IgdbCard");
+        card.BringIntoView();
+        await session.SettleAsync();
+        await session.CaptureAsync("13-connections-igdb");
+
+        await connections.DisconnectIgdbCommand.ExecuteAsync(null);
+        await session.SettleAsync(() => !connections.IsIgdbConnected);
+        Assert.Null(await session.Services.Vault.GetAsync(Application.Research.IgdbCredentials.SecretReference, default));
+    }
 }

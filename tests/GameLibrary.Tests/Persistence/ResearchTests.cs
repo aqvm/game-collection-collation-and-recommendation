@@ -171,12 +171,38 @@ public sealed class ResearchTests
         Assert.False(library.View[game].Trait(Trait.Thinking).IsOverridden);
     }
 
+    [Fact]
+    public async Task A_source_that_is_not_ready_is_left_alone_and_a_refusal_is_reported_without_marking_games()
+    {
+        await using var library = await TestLibrary.CreateAsync();
+        await library.ObserveSteamAsync(new ObservedCopy("1", "Game", 0, null));
+        var notReady = new FakeSource(EvidenceSource.Igdb, batchSize: 50, knows: ["1"]) { Ready = false };
+        var research = new ResearchService([notReady], library.Store, library.State, library.Activity, library.Clock, Immediate);
+
+        Assert.Equal("Every game is up to date.", (await research.RunAsync()).Detail);
+        Assert.Empty(notReady.Asked);
+        Assert.Empty(library.View.Entries.Single().Research);
+
+        notReady.Ready = true;
+        notReady.Failures.Enqueue(new SourceRefusedException("IGDB refused the saved credentials; check them under Connections."));
+        var status = await research.RunAsync();
+
+        Assert.EndsWith("IGDB refused the saved credentials; check them under Connections.", status.Detail, StringComparison.Ordinal);
+        Assert.Empty(library.View.Entries.Single().Research);
+        await research.RunAsync();
+        Assert.Equal(ResearchOutcome.Found, library.View.Entries.Single().Research.Single().Outcome);
+    }
+
     /// <summary>A source that knows some Steam app IDs, remembers what it was asked, and can fail on cue.</summary>
     private sealed class FakeSource(EvidenceSource source, int batchSize, IReadOnlyCollection<string> knows) : IMetadataSource
     {
         public List<IReadOnlyList<string>> Asked { get; } = [];
 
         public Queue<Exception> Failures { get; init; } = new();
+
+        public bool Ready { get; set; } = true;
+
+        public ValueTask<bool> IsReadyAsync(CancellationToken cancellationToken) => ValueTask.FromResult(Ready);
 
         public EvidenceSource Source => source;
 

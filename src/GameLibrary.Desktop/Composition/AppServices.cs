@@ -1,6 +1,7 @@
 using GameLibrary.Application.Activity;
 using GameLibrary.Application.Artwork;
 using GameLibrary.Application.Research;
+using GameLibrary.Integrations.Igdb;
 using GameLibrary.Integrations.Wikidata;
 using GameLibrary.Application.Curation;
 using GameLibrary.Application.Identity;
@@ -37,6 +38,9 @@ internal sealed record AppOptions
     public IReadOnlyList<IMetadataSource>? ResearchSources { get; init; }
 
     public ResearchOptions? Research { get; init; }
+
+    /// <summary>Stands in for Twitch when checking IGDB credentials; tests use it to stay off the network.</summary>
+    public Func<IgdbCredentials, CancellationToken, Task>? VerifyIgdb { get; init; }
 }
 
 /// <summary>
@@ -69,9 +73,11 @@ internal sealed class AppServices : IAsyncDisposable
         Vault = profile.CreateVault();
         Steam = new SteamService(options.Steam ?? new SteamWebApiFactory(_http, Time), Vault, Store, Store, Curation, Library, Activity, Time);
         Artwork = new ArtworkService(new ArtworkCache(profile.ArtworkDirectory, _http), [new SteamArtworkSource()], Store, Library, Activity, Time);
+        var igdb = new IgdbMetadata(_http, Vault, Time);
         Research = new ResearchService(
-            options.ResearchSources ?? [new SteamStoreMetadata(_http, Time), new WikidataMetadata(_http, Time)],
+            options.ResearchSources ?? [new SteamStoreMetadata(_http, Time), igdb, new WikidataMetadata(_http, Time)],
             Store, Library, Activity, Time, options.Research);
+        Igdb = new IgdbConnection(Vault, Store, Library, options.VerifyIgdb ?? igdb.VerifyAsync);
     }
 
     public LibraryProfile Profile { get; }
@@ -105,6 +111,8 @@ internal sealed class AppServices : IAsyncDisposable
     public ArtworkService Artwork { get; }
 
     public ResearchService Research { get; }
+
+    public IgdbConnection Igdb { get; }
 
     public static async Task<AppServices> OpenAsync(LibraryProfile profile, AppOptions? options = null, CancellationToken cancellationToken = default)
     {

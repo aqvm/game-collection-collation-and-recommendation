@@ -13,6 +13,7 @@
     <ProjectReference Include="..\GameLibrary.Infrastructure\GameLibrary.Infrastructure.csproj" />
     <ProjectReference Include="..\GameLibrary.Integrations.Steam\GameLibrary.Integrations.Steam.csproj" />
     <ProjectReference Include="..\GameLibrary.Integrations.Wikidata\GameLibrary.Integrations.Wikidata.csproj" />
+    <ProjectReference Include="..\GameLibrary.Integrations.Igdb\GameLibrary.Integrations.Igdb.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />

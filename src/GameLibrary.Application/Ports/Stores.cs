@@ -100,6 +100,9 @@ public interface IResearchStore
     /// <summary>Keeps the latest evidence per game and source, and records each attempt, in one transaction.</summary>
     Task SaveResearchAsync(IReadOnlyList<GameEvidence> evidence, IReadOnlyList<ResearchAttempt> attempts, CancellationToken cancellationToken);
 
+    /// <summary>Forgets everything one source said and every attempt to ask it, as when it is disconnected.</summary>
+    Task DeleteResearchAsync(EvidenceSource source, CancellationToken cancellationToken);
+
     /// <summary>Sets or (with null) clears a correction. Every change is kept in the correction history.</summary>
     Task SetTraitOverrideAsync(GameId game, Trait trait, double? value, DateTimeOffset changedAt, CancellationToken cancellationToken);
 }

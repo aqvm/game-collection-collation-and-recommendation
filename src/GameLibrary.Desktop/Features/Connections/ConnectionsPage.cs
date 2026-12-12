@@ -15,12 +15,15 @@ internal sealed class ConnectionsPage : View<ConnectionsViewModel>
 {
     private static readonly Uri ApiKeyPage = new("https://steamcommunity.com/dev/apikey");
     private static readonly Uri ApiTerms = new("https://steamcommunity.com/dev/apiterms");
+    private static readonly Uri TwitchConsole = new("https://dev.twitch.tv/console/apps");
+    private static readonly Uri IgdbGuide = new("https://api-docs.igdb.com/#account-creation");
+    private static readonly Uri TwitchAgreement = new("https://legal.twitch.com/legal/developer-agreement/");
 
     public ConnectionsPage()
     {
         var header = Parts.Header("Connections", Ui.Text("Where your games come from. Nothing is sent anywhere except the platforms you connect.", "caption", "wrap"));
 
-        var body = Ui.Column(Space.XL, header, SteamCard(), ManualCard(), ImportCard(), OthersCard());
+        var body = Ui.Column(Space.XL, header, SteamCard(), IgdbCard(), ManualCard(), ImportCard(), OthersCard());
         body.Margin = new Thickness(Space.XXL);
         body.MaxWidth = 860;
         body.HorizontalAlignment = HorizontalAlignment.Left;
@@ -84,6 +87,55 @@ internal sealed class ConnectionsPage : View<ConnectionsViewModel>
             .VisibleWhen((ConnectionsViewModel vm) => vm.ShowSetup);
 
         return Ui.Card(Ui.Column(Space.L, title, summary, connected, setup)).Named("SteamCard");
+    }
+
+    /// <summary>The optional IGDB link: the person's own Twitch application, used only for research.</summary>
+    private Border IgdbCard()
+    {
+        var status = new Border().Styled("pill")
+            .Bound(Border.BackgroundProperty, B(vm => vm.IsIgdbConnected, connected => Palette.Brush(connected ? Palette.Positive : Palette.TextFaint, 0.16)));
+        status.Child = Ui.Text(null, "caption", "strong")
+            .Bound(TextBlock.TextProperty, B(vm => vm.IsIgdbConnected, connected => connected ? "Connected" : "Optional"))
+            .Bound(TextBlock.ForegroundProperty, B(vm => vm.IsIgdbConnected, connected => Palette.Brush(connected ? Palette.Positive : Palette.TextMuted)));
+        status.VerticalAlignment = VerticalAlignment.Center;
+
+        var title = Ui.Columns("*,Auto",
+            Ui.Row(Space.M, Icons.Glyph(Icons.Sparkle, 20, Palette.Brush(Palette.Accent)), Ui.Text("IGDB", "title")),
+            status);
+
+        var summary = Ui.Column(2,
+            Ui.Text(null, "heading").Bound(TextBlock.TextProperty, B(vm => vm.IgdbHeadline)).Named("IgdbHeadline"),
+            Ui.Text(null, "caption", "wrap").Bound(TextBlock.TextProperty, B(vm => vm.IgdbDetail)));
+
+        var connected = Ui.Column(Space.S,
+            Ui.Text("Game data from IGDB.com. Each game's detail pane links to its IGDB page.", "caption", "faint", "wrap"),
+            Ui.Button("Disconnect", classes: ["ghost"]).Bound(Button.CommandProperty, B(vm => vm.DisconnectIgdbCommand)).Named("DisconnectIgdb")
+                .Tip("Forget the credentials and delete everything IGDB told us")
+                .Also(button => { button.HorizontalAlignment = HorizontalAlignment.Left; button.Margin = new Thickness(-14, 0, 0, 0); }))
+            .VisibleWhen((ConnectionsViewModel vm) => vm.IsIgdbConnected);
+
+        var setup = Ui.Column(Space.M,
+            Ui.Divider(),
+            Step("1", Ui.Column(Space.XS,
+                Ui.Text("In the Twitch developer console, register an application. Any name will do; set the OAuth redirect URL to “http://localhost”, the category to “Application Integration”, and the client type to Confidential. Twitch requires two-factor authentication on your account first.", "caption", "wrap"),
+                Ui.Row(Space.L, Link("Open the Twitch developer console", TwitchConsole), Link("IGDB's instructions", IgdbGuide)))),
+            Step("2", Ui.Column(Space.XS,
+                Ui.Text("Copy the application's client ID, and generate a new client secret.", "caption", "wrap"),
+                new TextBox { PlaceholderText = "Client ID" }.Named("IgdbClientId").Labelled("IGDB client ID")
+                    .Bound(TextBox.TextProperty, B(vm => vm.IgdbClientId, Avalonia.Data.BindingMode.TwoWay)),
+                new TextBox { PasswordChar = '•', RevealPassword = false, PlaceholderText = "Client secret" }.Named("IgdbSecret").Labelled("IGDB client secret")
+                    .Bound(TextBox.TextProperty, B(vm => vm.IgdbSecret, Avalonia.Data.BindingMode.TwoWay)))),
+            Step("3", Ui.Text("Both are checked with Twitch, then stored in Windows Credential Manager, never in your library file or logs. IGDB is free for non-commercial use like this.", "caption", "wrap")),
+            new CheckBox { Content = Ui.Text("I have read the Twitch Developer Services Agreement and will keep this secret private.", "caption", "wrap") }
+                .Named("IgdbTerms").Bound(ToggleButton.IsCheckedProperty, B(vm => vm.AcceptedIgdbTerms, Avalonia.Data.BindingMode.TwoWay)),
+            Link("Read the Twitch Developer Services Agreement", TwitchAgreement),
+            Ui.Text(null, "caption", "danger", "wrap").Bound(TextBlock.TextProperty, B(vm => vm.IgdbError)).Named("IgdbError")
+                .Bound(IsVisibleProperty, B(vm => vm.IgdbError, error => error is not null)),
+            Ui.Button("Connect", classes: ["primary"]).Bound(Button.CommandProperty, B(vm => vm.ConnectIgdbCommand)).Named("ConnectIgdb")
+                .Also(button => button.HorizontalAlignment = HorizontalAlignment.Left))
+            .VisibleWhen((ConnectionsViewModel vm) => vm.ShowIgdbSetup);
+
+        return Ui.Card(Ui.Column(Space.L, title, summary, connected, setup)).Named("IgdbCard");
     }
 
     private static Border ManualCard()

@@ -47,6 +47,13 @@ public sealed partial class SqliteLibraryStore
             }
         }, cancellationToken);
 
+    public Task DeleteResearchAsync(EvidenceSource source, CancellationToken cancellationToken)
+        => database.TransactAsync(async (connection, transaction) =>
+        {
+            await connection.ExecuteAsync("DELETE FROM evidence WHERE source = $source;", new { source }, transaction, cancellationToken).ConfigureAwait(false);
+            await connection.ExecuteAsync("DELETE FROM research_attempt WHERE source = $source;", new { source }, transaction, cancellationToken).ConfigureAwait(false);
+        }, cancellationToken);
+
     public Task SetTraitOverrideAsync(GameId game, Trait trait, double? value, DateTimeOffset changedAt, CancellationToken cancellationToken)
     {
         if (value is < 0 or > 1)

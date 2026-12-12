@@ -8,6 +8,7 @@
     <ProjectReference Include="..\..\src\GameLibrary.Infrastructure\GameLibrary.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\GameLibrary.Integrations.Steam\GameLibrary.Integrations.Steam.csproj" />
     <ProjectReference Include="..\..\src\GameLibrary.Integrations.Wikidata\GameLibrary.Integrations.Wikidata.csproj" />
+    <ProjectReference Include="..\..\src\GameLibrary.Integrations.Igdb\GameLibrary.Integrations.Igdb.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

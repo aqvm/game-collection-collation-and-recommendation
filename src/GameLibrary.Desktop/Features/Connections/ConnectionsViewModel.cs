@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using GameLibrary.Application.Activity;
 using GameLibrary.Application.Import;
 using GameLibrary.Application.Ports;
+using GameLibrary.Application.Research;
 using GameLibrary.Application.Steam;
 using GameLibrary.Desktop.Shell;
 using GameLibrary.Domain;
@@ -114,6 +115,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
             { LastSync: { Health: ConnectionHealth.Failing } failed } => ($"Last sync failed {Presentation.Recently(failed.CompletedAt, now)}", failed.Summary, false),
             { LastSync: { } synced } => ($"Synced {Presentation.Recently(synced.CompletedAt, now)}", synced.Summary, true),
         };
+        await LoadIgdbAsync();
     }
 
     private bool CanConnect() => AcceptedTerms && Profile.Trim().Length > 0 && (ApiKey.Trim().Length > 0 || Steam?.HasSavedKey == true);
@@ -189,6 +191,90 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         IsSyncing = status.IsRunning;
         if (!status.IsRunning)
             _ = LoadAsync();
+    }
+
+    // ---- IGDB ----
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIgdbConnected), nameof(ShowIgdbSetup))]
+    public partial IgdbStatus? Igdb { get; private set; }
+
+    public bool IsIgdbConnected => Igdb?.IsConnected == true;
+
+    public bool ShowIgdbSetup => !IsIgdbConnected;
+
+    [ObservableProperty]
+    public partial string IgdbHeadline { get; private set; } = "Checking…";
+
+    [ObservableProperty]
+    public partial string IgdbDetail { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConnectIgdbCommand))]
+    public partial string IgdbClientId { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConnectIgdbCommand))]
+    public partial string IgdbSecret { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConnectIgdbCommand))]
+    public partial bool AcceptedIgdbTerms { get; set; }
+
+    [ObservableProperty]
+    public partial string? IgdbError { get; private set; }
+
+    public async Task LoadIgdbAsync()
+    {
+        var status = await _workspace.Services.Igdb.GetStatusAsync();
+        Igdb = status;
+        (IgdbHeadline, IgdbDetail) = status.IsConnected
+            ? ($"Connected with client ID {status.ClientIdHint}",
+                status.GamesDescribed == 0
+                    ? "IGDB will be asked about your games in the next round of research."
+                    : $"IGDB has described {Presentation.Count(status.GamesDescribed, "game")}, including how long they take to finish.")
+            : ("Not connected", "Optional. IGDB adds genres, themes and how long games take to finish, which the other sources cannot tell. It needs your own free Twitch developer application.");
+    }
+
+    private bool CanConnectIgdb() => AcceptedIgdbTerms && IgdbClientId.Trim().Length > 0 && IgdbSecret.Trim().Length > 0;
+
+    [RelayCommand(CanExecute = nameof(CanConnectIgdb))]
+    private async Task ConnectIgdb()
+    {
+        IgdbError = null;
+        try
+        {
+            await Task.Run(() => _workspace.Services.Igdb.ConnectAsync(IgdbClientId, IgdbSecret));
+            (IgdbClientId, IgdbSecret) = (string.Empty, string.Empty);
+            await LoadIgdbAsync();
+            _workspace.Notifications.Show("IGDB is connected. Researching your games with it now.", ToastKind.Success);
+            _ = ResearchWithIgdbAsync();
+        }
+        catch (IgdbCredentialsRejectedException)
+        {
+            IgdbError = "Twitch rejected that client ID and secret. Check that the application's client type is Confidential and that you copied the whole secret.";
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or HttpRequestException or TaskCanceledException or SourceBusyException)
+        {
+            IgdbError = Workspace.Friendly(exception);
+        }
+    }
+
+    /// <summary>A round already under way began without IGDB, so let it finish, then start one that includes it.</summary>
+    private async Task ResearchWithIgdbAsync()
+    {
+        var research = _workspace.Services.Research;
+        if (_workspace.Services.Activity.IsRunning(ResearchService.Kind))
+            await research.RunAsync();
+        await research.RunAsync();
+        await LoadIgdbAsync();
+    }
+
+    [RelayCommand]
+    private async Task DisconnectIgdb()
+    {
+        await _workspace.TryAsync(() => Task.Run(() => _workspace.Services.Igdb.DisconnectAsync()), "IGDB is disconnected, and what it told us has been deleted.");
+        await LoadIgdbAsync();
     }
 
     // ---- Add one game by hand ----
