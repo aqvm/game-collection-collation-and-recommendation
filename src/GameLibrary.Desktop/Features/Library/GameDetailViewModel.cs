@@ -99,6 +99,10 @@ internal sealed partial class GameDetailViewModel
                 new AsyncRelayCommand(() => EditNoteAsync(copy)),
                 new AsyncRelayCommand(() => SplitAsync(copy))))];
 
+        Scales = [.. entry.Traits.Select(assessment => new ScaleViewModel(workspace, Id, assessment, entry.Evidence.Count > 0))];
+        Sources = ScaleViewModel.Sources(entry.Evidence, now);
+        ResearchStatus = DescribeResearch(entry, now);
+
         Related = [.. entry.Relationships.Select(related => new RelatedGameViewModel(
             related.Description,
             new RelayCommand(() => open(related.Other)),
@@ -153,9 +157,29 @@ internal sealed partial class GameDetailViewModel
 
     public string CopiesHeading => Copies.Count == 1 ? "Copy" : $"{Copies.Count} copies";
 
+    public IReadOnlyList<ScaleViewModel> Scales { get; }
+
+    public IReadOnlyList<EvidenceSourceViewModel> Sources { get; }
+
+    public bool HasSources => Sources.Count > 0;
+
+    public string ResearchStatus { get; }
+
     public IReadOnlyList<RelatedGameViewModel> Related { get; }
 
     public bool HasRelated => Related.Count > 0;
+
+    private static string DescribeResearch(LibraryEntry entry, DateTimeOffset now)
+    {
+        if (entry.Evidence.Count > 0)
+            return "Placed from what these sources say, weighed against what you play most. Correct any scale that feels wrong; research never overwrites a correction.";
+        if (entry.Research.Count == 0)
+            return "Not researched yet, so these are neutral guesses. Research runs in the background after each launch.";
+        var last = entry.Research.Max(attempt => attempt.AttemptedAt);
+        return entry.Research.All(attempt => attempt.Outcome == ResearchOutcome.Failed)
+            ? $"Research could not reach its sources {Presentation.Ago(last, now)}, and will try again. Until then these are neutral guesses."
+            : $"No source described this game when checked {Presentation.Ago(last, now)}, so these are neutral guesses. Correct any that you know.";
+    }
 
     private static (string Status, string Detail) DescribeBacklog(LibraryEntry entry, DateTimeOffset now)
     {

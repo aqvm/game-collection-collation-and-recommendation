@@ -1,6 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GameLibrary.Application.Activity;
 using GameLibrary.Application.Library;
+using GameLibrary.Application.Research;
 using GameLibrary.Desktop.Shell;
 using GameLibrary.Domain;
 
@@ -74,7 +76,57 @@ internal sealed partial class LibraryViewModel : ObservableObject
         StateFilters = [new StateFilterViewModel(null, "All", FilterBy) { IsSelected = true }, .. Presentation.States.Select(state => new StateFilterViewModel(state, Presentation.Name(state), FilterBy))];
         Sort = SortOption.All[0];
         workspace.ViewChanged += _ => Refresh();
+        workspace.Services.Activity.Changed += OnActivityChanged;
         Refresh();
+    }
+
+    /// <summary>How much of the library research has described, and how many places are still guesses.</summary>
+    [ObservableProperty]
+    public partial string Readiness { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ResearchNowCommand))]
+    public partial bool IsResearching { get; private set; }
+
+    /// <summary>What the last or current round of research is doing: progress while running, then its outcome.</summary>
+    [ObservableProperty]
+    public partial string? ResearchStatus { get; private set; }
+
+    [ObservableProperty]
+    public partial double? ResearchProgress { get; private set; }
+
+    [RelayCommand(CanExecute = nameof(CanResearch))]
+    private async Task ResearchNow()
+    {
+        var status = await _workspace.Services.Research.RunAsync();
+        if (status.State == ActivityState.Failed && status.Detail is { } failure)
+            _workspace.Notifications.Show(failure, ToastKind.Error);
+    }
+
+    private bool CanResearch() => !IsResearching;
+
+    private void OnActivityChanged(ActivityStatus status)
+    {
+        if (status.Kind != ResearchService.Kind) return;
+        IsResearching = status.IsRunning;
+        ResearchProgress = status.Fraction * 100;
+        ResearchStatus = status.IsRunning
+            ? status.Total is > 0 ? $"Researching {status.Completed:N0} of {status.Total:N0}…" : "Finding games to research…"
+            : status.State == ActivityState.Cancelled ? "Stopped. What was found is kept." : status.Detail;
+    }
+
+    private static string DescribeReadiness(LibraryView view)
+    {
+        var active = view.Active.ToList();
+        if (active.Count == 0)
+            return "Nothing to research yet.";
+        var described = active.Count(entry => entry.Evidence.Count > 0);
+        var guesses = active.Count(entry => entry.Traits.Any(trait => trait.IsLowConfidence));
+        var corrected = active.Count(entry => entry.Traits.Any(trait => trait.IsOverridden));
+        var parts = new List<string> { $"{described:N0} of {Presentation.Count(active.Count, "game")} described" };
+        if (guesses > 0) parts.Add($"{guesses:N0} still partly guessed");
+        if (corrected > 0) parts.Add($"{corrected:N0} corrected by you");
+        return string.Join(" · ", parts);
     }
 
     public IReadOnlyList<StateFilterViewModel> StateFilters { get; }
@@ -257,6 +309,7 @@ internal sealed partial class LibraryViewModel : ObservableObject
         foreach (var chip in StateFilters.Skip(1))
             chip.Count = inScope.Count(entry => entry.Game.State == chip.State);
         PurgatoryCount = view.Purgatory.Count();
+        Readiness = DescribeReadiness(view);
 
         Items = items;
         Summary = items.Count == inScope.Count

@@ -168,6 +168,17 @@ internal sealed class LibraryPage : View<LibraryViewModel>
                     Ui.Text("Your library", "title"),
                     Ui.Text(null, "caption", "muted", "wrap").Bound(TextBlock.TextProperty, B(vm => vm.Summary))),
                 Parts.Section("By status", states),
+                Parts.Section("How games play",
+                    Ui.Text(null, "caption", "wrap").Bound(TextBlock.TextProperty, B(vm => vm.Readiness)).Named("Readiness"),
+                    Ui.Text("Each game is placed on six scales, such as thinking or vibing, from Steam's player tags and Wikidata's genres. Research runs in the background after each launch, a little at a time.", "caption", "faint", "wrap"),
+                    new ProgressBar { Minimum = 0, Maximum = 100 }
+                        .Bound(ProgressBar.ValueProperty, B(vm => vm.ResearchProgress, progress => progress ?? 0))
+                        .Bound(ProgressBar.IsIndeterminateProperty, B(vm => vm.ResearchProgress, progress => progress is null))
+                        .VisibleWhen((LibraryViewModel vm) => vm.IsResearching),
+                    Ui.Text(null, "caption", "muted", "wrap").Bound(TextBlock.TextProperty, B(vm => vm.ResearchStatus)).Named("ResearchStatus"),
+                    Ui.Button(Icons.Sparkle, "Research now", classes: ["subtle", "small"]).Bound(Button.CommandProperty, B(vm => vm.ResearchNowCommand))
+                        .Tip("Ask Steam and Wikidata about games not yet described").Named("ResearchNow")
+                        .Also(button => button.HorizontalAlignment = HorizontalAlignment.Left)),
                 Ui.Text("Select a game to see its copies, status and place in the backlog. Ctrl-click or Shift-click to select several.", "caption", "faint", "wrap"))
                 .Also(column => column.Margin = new Thickness(Space.XL, Space.XXL, Space.XL, Space.XL)),
         }.Named("LibraryOverview");

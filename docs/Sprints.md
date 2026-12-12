@@ -64,11 +64,11 @@ Sprints are ordered capability increments, not calendar boxes. Each ends in work
 - [x] Implement low-priority prioritized research queue with resource budgets, pause/cancel, checkpoint, retry, and provider backoff.
 - [ ] Populate the six initial recommendation dimensions and tags.
 - [x] Always retain a provisional assessment; flag very low confidence.
-- [ ] Create game-level evidence and correction UI.
-- [ ] Ensure user overrides persist across re-research and retain audit history.
-- [ ] Add recommendation-readiness and low-confidence coverage reporting.
+- [x] Create game-level evidence and correction UI.
+- [x] Ensure user overrides persist across re-research and retain audit history.
+- [x] Add recommendation-readiness and low-confidence coverage reporting.
 
-**Progress (2026-12-12):** The six scales and their evidence are modelled in the domain (`Traits.cs`), and `TraitPolicy` v1 turns evidence into explained values with confidence. The Steam and Wikidata sources are built behind `IMetadataSource` and checked against live data. Evidence, attempts and corrections are stored (schema 9). The research queue runs after launch, backlog first, one request at a time, checkpointed after each request, and backs off when a source is busy. IGDB, the evidence and correction UI, and readiness reporting come next.
+**Progress (2026-12-12):** The six scales and their evidence are modelled in the domain (`Traits.cs`), and `TraitPolicy` v1 turns evidence into explained values with confidence. The Steam and Wikidata sources are built behind `IMetadataSource` and checked against live data. Evidence, attempts and corrections are stored (schema 9). The research queue runs after launch, backlog first, one request at a time, checkpointed after each request, and backs off when a source is busy. Each game's detail pane now has a "How it plays" section: the six scales, each with how sure the app is (a guess is drawn hollow), its strongest reasons, and the sources with when they were checked and a link to each. Any scale can be corrected with a slider. A correction is drawn in the accent colour, can be undone, can be reset to the researched value, and survives later research. The library overview reports how many games are described, how many are still partly guessed, and how many you have corrected, and offers "Research now". IGDB comes next, which also gives measured time to beat for the Commitment and Session scales; populating the dimensions is complete once it has run across a real library.
 
 **Demo:** Add an obscure game, continue using the app smoothly while research runs, inspect its sources/confidence, correct a trait, and re-run research without losing the override.
 

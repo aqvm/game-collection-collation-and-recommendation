@@ -51,6 +51,8 @@ internal sealed class UiSession : IAsyncDisposable
             Steam = steam,
             Network = network,
             FetchArtworkInBackground = false,
+            ResearchInBackground = false,
+            ResearchSources = [new SyntheticResearch()],
         });
 
         await shell.OpenAsync();
@@ -63,6 +65,7 @@ internal sealed class UiSession : IAsyncDisposable
             await services.Steam.ConnectAsync("https://steamcommunity.com/id/synthetic", "SYNTHETIC-KEY");
             await services.Steam.SyncAsync();
             await services.Artwork.FetchMissingAsync();
+            await services.Research.RunAsync();
             var preview = await services.Import.PreviewAsync(SyntheticLibrary.Manual);
             Assert.True(preview.CanCommit, string.Join("; ", preview.Problems.Select(problem => problem.Message)));
             await services.Import.CommitAsync(preview);

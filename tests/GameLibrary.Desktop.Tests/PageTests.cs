@@ -1,6 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using GameLibrary.Desktop.Features.Backlog;
+using GameLibrary.Desktop.Features.Library;
 using GameLibrary.Desktop.Shell;
 using GameLibrary.Desktop.Tests.Support;
 using GameLibrary.Domain;
@@ -246,5 +249,92 @@ public sealed class PageTests
         Assert.Contains(session.Workspace.Notifications.Items, toast => toast.Message == settings.CoverStatus);
         Assert.True(settings.FetchCoversCommand.CanExecute(null));
         await session.CaptureAsync("10-settings-covers");
+    }
+
+    [AvaloniaFact]
+    public async Task The_detail_pane_places_a_game_on_six_scales_and_explains_why()
+    {
+        await using var session = await UiSession.OpenAsync();
+        var game = session.Game("Cinder Accord");
+        session.Shell.Library!.Reveal(game);
+        await session.SettleAsync(() => session.Shell.Library.HasDetail);
+        var detail = session.Shell.Library.Detail!;
+
+        Assert.Equal(6, session.All<ScaleView>().Count());
+        var intensity = detail.Scales.Single(scale => scale.Trait == Trait.Intensity);
+        Assert.False(intensity.IsGuess);
+        Assert.True(intensity.Position > 0.6, $"Intensity was {intensity.Position:0.00}");
+        Assert.Contains(intensity.Reasons, reason => reason.Description == "Tagged Souls-like");
+        var source = Assert.Single(detail.Sources);
+        Assert.Equal("Steam", source.Name);
+        Assert.Equal(new Uri("https://store.steampowered.com/app/9009/"), source.Reference);
+
+        var undescribed = session.Workspace.View[session.Game("Rook & Ruin")];
+        Assert.Empty(undescribed.Evidence);
+        Assert.Contains(undescribed.Traits, trait => trait.IsLowConfidence);
+
+        var scales = session.Find<ItemsControl>("Scales");
+        var pane = scales.FindAncestorOfType<ScrollViewer>()!;
+        pane.Offset = new Avalonia.Vector(0, scales.TranslatePoint(default, (Avalonia.Visual)pane.Content!)!.Value.Y - 120);
+        await session.SettleAsync();
+        await session.CaptureAsync("11-library-detail-scales");
+    }
+
+    [AvaloniaFact]
+    public async Task A_correction_outranks_research_survives_it_and_can_be_undone_or_reset()
+    {
+        await using var session = await UiSession.OpenAsync();
+        var game = session.Game("Cinder Accord");
+        session.Shell.Library!.Reveal(game);
+        await session.SettleAsync(() => session.Shell.Library.HasDetail);
+        ScaleViewModel Thinking() => session.Shell.Library.Detail!.Scales.Single(scale => scale.Trait == Trait.Thinking);
+        var researched = Thinking().Position;
+
+        Thinking().EditCommand.Execute(null);
+        await session.SettleAsync(() => session.Find<Slider>("ScaleSlider").IsEffectivelyVisible);
+        Thinking().Draft = 90;
+        var slider = session.Find<Slider>("ScaleSlider");
+        var pane = slider.FindAncestorOfType<ScrollViewer>()!;
+        pane.Offset = new Vector(0, slider.TranslatePoint(default, (Visual)pane.Content!)!.Value.Y - 300);
+        await session.SettleAsync();
+        await session.CaptureAsync("12-library-detail-correcting");
+        await Thinking().SaveCommand.ExecuteAsync(null);
+        await session.SettleAsync(() => Thinking().IsCorrected);
+        Assert.Equal(0.9, Thinking().Position, 3);
+        Assert.Equal("Your correction", Thinking().Certainty);
+        Assert.Equal(0.9, session.Workspace.View[game].Trait(Trait.Thinking).Override);
+
+        // Research again: the correction stays, and the researched value underneath is kept apart from it.
+        await session.Services.Research.RunAsync();
+        await session.Workspace.UndoLatestAsync();
+        await session.SettleAsync(() => !Thinking().IsCorrected);
+        Assert.Equal(researched, Thinking().Position, 3);
+
+        Thinking().EditCommand.Execute(null);
+        Thinking().Draft = 20;
+        await Thinking().SaveCommand.ExecuteAsync(null);
+        await session.SettleAsync(() => Thinking().IsCorrected);
+        Thinking().EditCommand.Execute(null);
+        await session.SettleAsync(() => session.Find<Button>("ResetScale").IsEffectivelyVisible);
+        await Thinking().ResetCommand.ExecuteAsync(null);
+        await session.SettleAsync(() => !Thinking().IsCorrected);
+        Assert.Null(session.Workspace.View[game].Trait(Trait.Thinking).Override);
+    }
+
+    [AvaloniaFact]
+    public async Task The_library_overview_reports_research_readiness_and_researches_on_request()
+    {
+        await using var session = await UiSession.OpenAsync();
+        var library = session.Shell.Library!;
+
+        Assert.StartsWith($"{SyntheticLibrary.Tags.Count} of ", library.Readiness, StringComparison.Ordinal);
+        Assert.True(session.Find<TextBlock>("Readiness").IsEffectivelyVisible);
+
+        var requests = session.Network.Requests;
+        await library.ResearchNowCommand.ExecuteAsync(null);
+        await session.SettleAsync(() => !library.IsResearching && library.ResearchStatus is { Length: > 0 });
+        Assert.Equal("Every game is up to date.", library.ResearchStatus);
+        Assert.True(library.ResearchNowCommand.CanExecute(null));
+        Assert.Equal(requests, session.Network.Requests);
     }
 }

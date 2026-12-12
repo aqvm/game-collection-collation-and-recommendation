@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using GameLibrary.Application.Ports;
+using GameLibrary.Application.Research;
 using GameLibrary.Domain;
 using GameLibrary.Integrations.Steam;
 
@@ -52,6 +53,21 @@ internal static class SyntheticLibrary
         new(9027, "Lumen Forge", 75, 160, null),
         new(9028, "Ashen Verses", 990, 75, (14, 20)),
     ];
+
+    /// <summary>Player tags for some of the Steam games, strongest first; the rest stay undescribed, as real games do.</summary>
+    public static readonly IReadOnlyDictionary<int, string[]> Tags = new Dictionary<int, string[]>
+    {
+        [9001] = ["Puzzle", "Atmospheric", "Exploration", "Relaxing"],
+        [9003] = ["Action", "Roguelite", "Fast-Paced", "Difficult"],
+        [9004] = ["Puzzle", "Story Rich", "Short", "Relaxing"],
+        [9006] = ["Strategy", "Turn-Based Tactics", "Tactical", "Difficult"],
+        [9009] = ["Souls-like", "Action RPG", "Difficult", "Dark Fantasy"],
+        [9012] = ["Cozy", "Farming Sim", "Relaxing", "Life Sim"],
+        [9013] = ["Strategy", "City Builder", "Sandbox", "Management"],
+        [9017] = ["RPG", "Open World", "Story Rich", "Exploration"],
+        [9025] = ["Survival", "Crafting", "Open World", "Base Building"],
+        [9028] = ["Visual Novel", "Story Rich", "Short", "Relaxing"],
+    };
 
     /// <summary>Games owned elsewhere, entered by hand.</summary>
     public static readonly IReadOnlyList<ManualCopyEntry> Manual =
@@ -131,6 +147,37 @@ internal sealed class OfflineNetwork(IReadOnlyDictionary<Uri, byte[]> covers) : 
         return Task.FromResult(request.RequestUri is { } uri && covers.TryGetValue(uri, out var bytes)
             ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) }
             : new HttpResponseMessage(HttpStatusCode.NotFound));
+    }
+}
+
+/// <summary>Research answered from <see cref="SyntheticLibrary.Tags"/>, so no test ever asks the real Steam store.</summary>
+internal sealed class SyntheticResearch : IMetadataSource
+{
+    public int Requests { get; private set; }
+
+    public EvidenceSource Source => EvidenceSource.SteamTags;
+
+    public int BatchSize => 50;
+
+    public bool CanDescribe(ResearchSubject subject) => subject.Copies.Any(copy => copy.Platform == Platforms.Steam);
+
+    public Task<IReadOnlyList<GameEvidence>> DescribeAsync(IReadOnlyList<ResearchSubject> subjects, CancellationToken cancellationToken)
+    {
+        Requests++;
+        IReadOnlyList<GameEvidence> found =
+        [
+            .. from subject in subjects
+               let copy = subject.Copies.First(copy => copy.Platform == Platforms.Steam)
+               where SyntheticLibrary.Tags.ContainsKey(int.Parse(copy.Key.ProductId, System.Globalization.CultureInfo.InvariantCulture))
+               let tags = SyntheticLibrary.Tags[int.Parse(copy.Key.ProductId, System.Globalization.CultureInfo.InvariantCulture)]
+               select new GameEvidence(
+                   subject.GameId,
+                   Source,
+                   SyntheticLibrary.Now.AddDays(-2),
+                   [.. tags.Select((tag, index) => new WeightedTag(tag, 1 - index * 0.15))],
+                   Reference: $"https://store.steampowered.com/app/{copy.Key.ProductId}/"),
+        ];
+        return Task.FromResult(found);
     }
 }
 

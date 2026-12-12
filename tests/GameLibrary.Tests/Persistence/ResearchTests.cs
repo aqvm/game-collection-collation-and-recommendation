@@ -145,6 +145,32 @@ public sealed class ResearchTests
         Assert.Equal(["1"], source.Asked.Single());
     }
 
+    [Fact]
+    public async Task A_correction_is_undoable_back_to_whatever_came_before_it()
+    {
+        await using var library = await TestLibrary.CreateAsync();
+        await library.ObserveSteamAsync(new ObservedCopy("1", "Game", 0, null));
+        var game = library.View.Entries.Single().Id;
+        var research = new ResearchService([], library.Store, library.State, library.Activity, library.Clock, Immediate);
+
+        var first = await research.CorrectAsync(game, Trait.Thinking, 0.2);
+        var second = await research.CorrectAsync(game, Trait.Thinking, 0.7);
+        Assert.Equal(0.7, library.View[game].Trait(Trait.Thinking).Override);
+        Assert.Equal("Correction saved for Game.", second.Description);
+
+        await second.Undo!(default);
+        Assert.Equal(0.2, library.View[game].Trait(Trait.Thinking).Override);
+
+        var reset = await research.CorrectAsync(game, Trait.Thinking, null);
+        Assert.Equal("Game now uses the researched value.", reset.Description);
+        Assert.False(library.View[game].Trait(Trait.Thinking).IsOverridden);
+        await reset.Undo!(default);
+        Assert.Equal(0.2, library.View[game].Trait(Trait.Thinking).Override);
+
+        await first.Undo!(default);
+        Assert.False(library.View[game].Trait(Trait.Thinking).IsOverridden);
+    }
+
     /// <summary>A source that knows some Steam app IDs, remembers what it was asked, and can fail on cue.</summary>
     private sealed class FakeSource(EvidenceSource source, int batchSize, IReadOnlyCollection<string> knows) : IMetadataSource
     {

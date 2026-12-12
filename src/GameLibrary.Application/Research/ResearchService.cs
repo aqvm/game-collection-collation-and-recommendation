@@ -1,5 +1,6 @@
 using System.Text.Json;
 using GameLibrary.Application.Activity;
+using GameLibrary.Application.Curation;
 using GameLibrary.Application.Library;
 using GameLibrary.Application.Ports;
 using GameLibrary.Domain;
@@ -45,11 +46,25 @@ public sealed class ResearchService(
 
     public Task<ActivityStatus> RunAsync() => activity.Start(Kind, "Researching games", RunAsync);
 
-    /// <summary>Saves a person's correction of a scale, or clears it with null.</summary>
-    public async Task SetOverrideAsync(GameId game, Trait trait, double? value, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Saves a person's correction of a scale, or with null returns the scale to what research says. The change
+    /// can be undone, which restores whatever correction (or none) was there before.
+    /// </summary>
+    public async Task<Change> CorrectAsync(GameId game, Trait trait, double? value, CancellationToken cancellationToken = default)
     {
-        await store.SetTraitOverrideAsync(game, trait, value, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
-        await library.RefreshAsync(cancellationToken).ConfigureAwait(false);
+        var entry = library.Current.Find(game) ?? throw new InvalidOperationException("That game is no longer in the library.");
+        var previous = entry.Trait(trait).Override;
+        await SetAsync(value, cancellationToken).ConfigureAwait(false);
+        var description = value is null
+            ? $"{entry.Title} now uses the researched value."
+            : $"Correction saved for {entry.Title}.";
+        return new Change(description, token => SetAsync(previous, token));
+
+        async Task SetAsync(double? to, CancellationToken token)
+        {
+            await store.SetTraitOverrideAsync(game, trait, to, time.GetUtcNow(), token).ConfigureAwait(false);
+            await library.RefreshAsync(token).ConfigureAwait(false);
+        }
     }
 
     /// <summary>The games a source should be asked about now, most important first.</summary>
