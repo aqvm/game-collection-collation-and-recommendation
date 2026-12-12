@@ -9,7 +9,7 @@ namespace GameLibrary.Infrastructure.Persistence;
 /// one consistent read of the whole library and the row mappings every part shares.
 /// </summary>
 public sealed partial class SqliteLibraryStore(Database database, TimeProvider time)
-    : ILibraryStore, ICurationStore, IIdentityStore, IOwnershipStore, IArtworkStore, IConnectionStore, ISettingsStore, IResearchStore
+    : ILibraryStore, ICurationStore, IIdentityStore, IOwnershipStore, IArtworkStore, IConnectionStore, ISettingsStore, IResearchStore, IRecommendationStore
 {
     private const string GameColumns = "g.id, g.title, g.state, g.state_source, g.state_changed_at, g.excluded, g.added_at";
 
@@ -28,7 +28,8 @@ public sealed partial class SqliteLibraryStore(Database database, TimeProvider t
             var decisions = await connection.QueryAsync("SELECT id, kind, source_game, target_game, details, reason, decided_at, reverted_at FROM identity_decision;", ReadDecision, transaction: transaction, cancellationToken: cancellationToken).ConfigureAwait(false);
             var artwork = await connection.QueryAsync("SELECT game_id, source_uri, cache_key, accent_argb, updated_at FROM cover_art;", row => (Game: row.GameId("game_id"), Art: ReadArtwork(row)), transaction: transaction, cancellationToken: cancellationToken).ConfigureAwait(false);
             var (evidence, overrides, attempts) = await LoadResearchAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
-            return new LibrarySnapshot(games, copies, backlog, relationships, decisions, artwork.ToDictionary(item => item.Game, item => item.Art), evidence, overrides, attempts);
+            var (recommendations, never) = await LoadRecommendationsAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+            return new LibrarySnapshot(games, copies, backlog, relationships, decisions, artwork.ToDictionary(item => item.Game, item => item.Art), evidence, overrides, attempts, recommendations, never);
         }, cancellationToken);
 
     private static Game ReadGame(Row row) => new(

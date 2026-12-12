@@ -11,6 +11,8 @@ internal static class Icons
 {
     public static readonly Geometry Library = Geometry.Parse("M4 3h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z M14 3h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z M4 13h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z M14 13h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z");
 
+    public static readonly Geometry Moon = Geometry.Parse("M20.5 14.6A8.8 8.8 0 0 1 9.4 3.5 8.8 8.8 0 1 0 20.5 14.6z");
+
     public static readonly Geometry Backlog = Geometry.Parse("M3 5h3v3H3z M8.5 5.5h12.5v2H8.5z M3 10.5h3v3H3z M8.5 11h12.5v2H8.5z M3 16h3v3H3z M8.5 16.5h12.5v2H8.5z");
 
     public static readonly Geometry Duplicates = Geometry.Parse("M9 2h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z M9 4v11h11V4z M2 9a2 2 0 0 1 2-2h1v2H4v11h11v-1h2v1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z");

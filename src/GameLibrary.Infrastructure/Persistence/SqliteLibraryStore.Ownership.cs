@@ -59,6 +59,7 @@ public sealed partial class SqliteLibraryStore
                 await connection.ExecuteAsync("UPDATE copy SET missing_since = $at WHERE platform = $platform AND product_id = $product;",
                     new { at = observation.ObservedAt, platform = copy.Platform, product = copy.Key.ProductId }, transaction, cancellationToken).ConfigureAwait(false);
 
+            await AttributePlayAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
             return new ReconcileResult(added, updated, unchanged, vanished.Length);
         }, cancellationToken);
 

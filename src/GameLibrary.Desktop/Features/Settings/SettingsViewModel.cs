@@ -7,6 +7,7 @@ using GameLibrary.Application.Artwork;
 using GameLibrary.Application.Ports;
 using GameLibrary.Desktop.Design;
 using GameLibrary.Desktop.Shell;
+using GameLibrary.Domain;
 
 namespace GameLibrary.Desktop.Features.Settings;
 
@@ -23,6 +24,15 @@ internal sealed partial class MotionOptionViewModel(MotionPreference preference,
 
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
+}
+
+/// <summary>A game the person never wants recommended, and the way to change their mind.</summary>
+internal sealed partial class NeverRecommendedViewModel(Workspace workspace, GameId game, string title)
+{
+    public string Title { get; } = title;
+
+    [RelayCommand]
+    private Task Allow() => workspace.RunAsync(token => workspace.Services.Recommendations.SetNeverAsync(game, false, token));
 }
 
 /// <summary>Preferences, storage, and an honest account of where the library's data lives.</summary>
@@ -43,6 +53,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
             option.IsSelected = option.Preference == Motion.Preference;
         // Cover fetching may also start on its own after launch, so the card follows the activity, not the button.
         workspace.Services.Activity.Changed += OnActivityChanged;
+        workspace.ViewChanged += _ => ListNeverRecommended();
+        ListNeverRecommended();
         Refresh();
     }
 
@@ -55,6 +67,12 @@ internal sealed partial class SettingsViewModel : ObservableObject
     public string Version { get; } = typeof(SettingsViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "dev";
 
     public string SchemaVersion => $"Library format {_workspace.Services.Migration.ToVersion}";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNeverRecommended))]
+    public partial IReadOnlyList<NeverRecommendedViewModel> NeverRecommended { get; private set; } = [];
+
+    public bool HasNeverRecommended => NeverRecommended.Count > 0;
 
     [ObservableProperty]
     public partial string CoverCache { get; private set; } = string.Empty;
@@ -75,6 +93,13 @@ internal sealed partial class SettingsViewModel : ObservableObject
     public partial double? CoverProgress { get; private set; }
 
     public void Refresh() => CoverCache = Presentation.Bytes(_workspace.Services.Artwork.CacheSizeInBytes);
+
+    private void ListNeverRecommended() => NeverRecommended =
+    [
+        .. _workspace.View.Active
+            .Where(entry => _workspace.View.Feedback.GetValueOrDefault(entry.Id) is { NeverRecommend: true })
+            .Select(entry => new NeverRecommendedViewModel(_workspace, entry.Id, entry.Title)),
+    ];
 
     private void OnActivityChanged(ActivityStatus status)
     {

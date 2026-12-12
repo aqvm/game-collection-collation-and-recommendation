@@ -10,7 +10,11 @@ public sealed record TonightRequest(IReadOnlyDictionary<Trait, double> Targets)
 }
 
 /// <summary>What the person has said about earlier recommendations of one game.</summary>
-public sealed record RecommendationFeedback(bool NeverRecommend = false, DateTimeOffset? LastRejectedAt = null)
+/// <param name="RejectedAfterCorrection">
+/// True when the person corrected the game's scales just before turning it down. That was the data being wrong
+/// more than the game, so it rests tonight but is not held against the game afterwards.
+/// </param>
+public sealed record RecommendationFeedback(bool NeverRecommend = false, DateTimeOffset? LastRejectedAt = null, bool RejectedAfterCorrection = false)
 {
     public static RecommendationFeedback None { get; } = new();
 }
@@ -32,6 +36,28 @@ public sealed record FitContribution(string Reason, double Points, Trait? Trait 
 
 /// <summary>The one game for tonight, with every point of its score explained.</summary>
 public sealed record Recommendation(GameId GameId, double Total, IReadOnlyList<FitContribution> Contributions, int PolicyVersion);
+
+public enum RecommendationDecision { Accepted, Rejected }
+
+/// <summary>
+/// What the person said to one recommendation, with everything that produced it, so any past answer can be
+/// explained even after the policy or the library has changed.
+/// </summary>
+/// <param name="PlaytimeMinutes">Total playtime when the person answered, to tell whether they then played it.</param>
+/// <param name="PlayedAt">When a platform reported play soon after the person accepted, or null.</param>
+public sealed record RecommendationEvent(
+    Guid Id,
+    DateTimeOffset DecidedAt,
+    RecommendationDecision Decision,
+    TonightRequest Request,
+    int EligibleCount,
+    Recommendation Recommendation,
+    int PlaytimeMinutes,
+    bool AfterCorrection = false,
+    DateTimeOffset? PlayedAt = null)
+{
+    public GameId GameId => Recommendation.GameId;
+}
 
 /// <summary>The answer, if there is one, and how many games each rule set aside.</summary>
 public sealed record RecommendationResult(Recommendation? Chosen, int EligibleCount, IReadOnlyDictionary<Ineligibility, int> SetAside);

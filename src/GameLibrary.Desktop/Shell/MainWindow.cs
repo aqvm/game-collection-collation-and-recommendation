@@ -14,6 +14,7 @@ using GameLibrary.Desktop.Features.Connections;
 using GameLibrary.Desktop.Features.Identity;
 using GameLibrary.Desktop.Features.Library;
 using GameLibrary.Desktop.Features.Settings;
+using GameLibrary.Desktop.Features.Tonight;
 using GameLibrary.Desktop.Markup;
 
 namespace GameLibrary.Desktop.Shell;
@@ -34,6 +35,7 @@ internal sealed class MainWindow : Window
         WindowFit.Apply(this);
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
+        DataTemplates.Add(new FuncDataTemplate<TonightViewModel>((_, _) => new TonightPage()));
         DataTemplates.Add(new FuncDataTemplate<LibraryViewModel>((_, _) => new LibraryPage()));
         DataTemplates.Add(new FuncDataTemplate<BacklogViewModel>((_, _) => new BacklogPage()));
         DataTemplates.Add(new FuncDataTemplate<DuplicatesViewModel>((_, _) => new DuplicatesPage()));

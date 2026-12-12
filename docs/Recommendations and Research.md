@@ -35,7 +35,7 @@ Persist the complete score breakdown and algorithm version for every recommendat
 - **Fit:** up to 40 points per slider. A game that matches as well as a typical game gets none, a better match gains, and a worse one loses. Points shrink with uncertainty, so an unknown game counts as typical.
 - **Backlog:** up to 20 points by rank, plus 15 if pinned. One clear slider outweighs both.
 - **Taste:** up to 8 points for resembling what the person plays most, only when the familiar/novel slider has not been moved.
-- **Rejection:** the game is set aside for 16 hours. After that it loses up to 40 points, fading to none 14 days after the rejection.
+- **Rejection:** the game is set aside for 16 hours. After that it loses up to 40 points, fading to none 14 days after the rejection. If the person corrected the game within the hour before turning it down, only the 16-hour rest applies.
 - **Set aside entirely:** purgatory, never recommend, removed from the backlog, done, abandoned, playtest, superseded, or no copy still available.
 
 ## Feedback semantics

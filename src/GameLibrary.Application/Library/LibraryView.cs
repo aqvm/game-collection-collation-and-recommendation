@@ -46,13 +46,15 @@ public sealed class LibraryView
 {
     private readonly Dictionary<GameId, LibraryEntry> _byId;
 
-    private LibraryView(IReadOnlyList<LibraryEntry> entries, IReadOnlyList<BacklogPlacement> backlog, IReadOnlyList<IdentityCandidate> identityCandidates, IReadOnlyList<RecommendationCandidate> candidates, IReadOnlyList<IdentityDecision> decisions, TasteProfile taste, DateTimeOffset computedAt)
+    private LibraryView(IReadOnlyList<LibraryEntry> entries, IReadOnlyList<BacklogPlacement> backlog, IReadOnlyList<IdentityCandidate> identityCandidates, IReadOnlyList<RecommendationCandidate> candidates, IReadOnlyList<RecommendationEvent> recommendations, IReadOnlyDictionary<GameId, RecommendationFeedback> feedback, IReadOnlyList<IdentityDecision> decisions, TasteProfile taste, DateTimeOffset computedAt)
     {
         Taste = taste;
         Entries = entries;
         Backlog = backlog;
         IdentityCandidates = identityCandidates;
         Candidates = candidates;
+        Recommendations = recommendations;
+        Feedback = feedback;
         Decisions = decisions;
         ComputedAt = computedAt;
         _byId = entries.ToDictionary(entry => entry.Id);
@@ -77,6 +79,12 @@ public sealed class LibraryView
 
     /// <summary>The active library as the recommendation policy sees it. The policy decides which are eligible.</summary>
     public IReadOnlyList<RecommendationCandidate> Candidates { get; }
+
+    /// <summary>Every answer the person gave to a recommendation, newest first.</summary>
+    public IReadOnlyList<RecommendationEvent> Recommendations { get; }
+
+    /// <summary>What those answers mean for recommending each game again.</summary>
+    public IReadOnlyDictionary<GameId, RecommendationFeedback> Feedback { get; }
 
     public IReadOnlyList<IdentityDecision> Decisions { get; }
 
@@ -158,6 +166,15 @@ public sealed class LibraryView
             .Select(item => new RecommendationCandidate(item.Game, item.Copies, item.Curation, item.IsSuperseded, placements.GetValueOrDefault(item.Game.Id), traits[item.Game.Id]))
             .ToArray();
 
+        // Only the latest answer about a game counts: accepting it later settles an earlier rejection.
+        var answers = snapshot.Recommendations.OrderByDescending(answer => answer.DecidedAt).ToArray();
+        var rejections = answers.DistinctBy(answer => answer.GameId).Where(answer => answer.Decision == RecommendationDecision.Rejected).ToDictionary(answer => answer.GameId);
+        var feedback = rejections.Keys.Union(snapshot.NeverRecommend).ToDictionary(id => id, id =>
+        {
+            var rejection = rejections.GetValueOrDefault(id);
+            return new RecommendationFeedback(snapshot.NeverRecommend.Contains(id), rejection?.DecidedAt, rejection?.AfterCorrection ?? false);
+        });
+
         var keptSeparate = snapshot.Decisions
             .Where(decision => decision is { Kind: IdentityDecisionKind.KeepSeparate, IsReverted: false })
             .ToArray();
@@ -165,6 +182,6 @@ public sealed class LibraryView
             snapshot.Games.Where(game => !game.IsExcluded),
             (first, second) => keptSeparate.Any(decision => decision.Concerns(first, second)));
 
-        return new LibraryView(entries, backlog, identityCandidates, candidates, [.. snapshot.Decisions.OrderByDescending(decision => decision.DecidedAt)], taste, now);
+        return new LibraryView(entries, backlog, identityCandidates, candidates, answers, feedback, [.. snapshot.Decisions.OrderByDescending(decision => decision.DecidedAt)], taste, now);
     }
 }

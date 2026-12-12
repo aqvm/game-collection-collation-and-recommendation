@@ -12,9 +12,11 @@ public sealed record LibrarySnapshot(
     IReadOnlyDictionary<GameId, CoverArt> Artwork,
     IReadOnlyList<GameEvidence> Evidence,
     IReadOnlyList<TraitOverride> Overrides,
-    IReadOnlyList<ResearchAttempt> Attempts)
+    IReadOnlyList<ResearchAttempt> Attempts,
+    IReadOnlyList<RecommendationEvent> Recommendations,
+    IReadOnlySet<GameId> NeverRecommend)
 {
-    public static LibrarySnapshot Empty { get; } = new([], [], [], [], [], new Dictionary<GameId, CoverArt>(), [], [], []);
+    public static LibrarySnapshot Empty { get; } = new([], [], [], [], [], new Dictionary<GameId, CoverArt>(), [], [], [], [], new HashSet<GameId>());
 }
 
 /// <summary>A cached cover image and the colour drawn from it.</summary>
@@ -105,6 +107,20 @@ public interface IResearchStore
 
     /// <summary>Sets or (with null) clears a correction. Every change is kept in the correction history.</summary>
     Task SetTraitOverrideAsync(GameId game, Trait trait, double? value, DateTimeOffset changedAt, CancellationToken cancellationToken);
+}
+
+/// <summary>What the person said to each recommendation, and the games they never want recommended.</summary>
+public interface IRecommendationStore
+{
+    /// <summary>
+    /// Records an answer. The store itself notes whether the person corrected the game's scales within
+    /// <paramref name="correctionWindow"/> before answering.
+    /// </summary>
+    Task RecordRecommendationAsync(RecommendationEvent answer, TimeSpan correctionWindow, CancellationToken cancellationToken);
+
+    Task RemoveRecommendationAsync(Guid id, CancellationToken cancellationToken);
+
+    Task SetNeverRecommendAsync(GameId game, bool never, DateTimeOffset changedAt, CancellationToken cancellationToken);
 }
 
 public interface ISettingsStore

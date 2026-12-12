@@ -27,6 +27,17 @@ internal sealed class SettingsPage : View<SettingsViewModel>
                 }.Bound(ToggleButton.IsCheckedProperty, Bindings.Of((MotionOptionViewModel o) => o.IsSelected))),
             }.Bound(ItemsControl.ItemsSourceProperty, B(vm => vm.MotionOptions))));
 
+        var never = Ui.Card(Ui.Column(Space.M,
+            Ui.Text("Never recommended", "title"),
+            Ui.Text("Tonight never suggests these games. They are still in your library and backlog.", "caption", "wrap"),
+            new ItemsControl
+            {
+                ItemTemplate = Ui.Template<NeverRecommendedViewModel>(game => Ui.Columns("*,Auto",
+                    Ui.Text(game.Title, "strong", "trim").Also(text => text.VerticalAlignment = VerticalAlignment.Center),
+                    Ui.Button("Allow again", game.AllowCommand, classes: ["ghost", "small"]).Labelled($"Allow {game.Title} again"))),
+            }.Named("NeverRecommended").Bound(ItemsControl.ItemsSourceProperty, B(vm => vm.NeverRecommended))))
+            .VisibleWhen((SettingsViewModel vm) => vm.HasNeverRecommended);
+
         var covers = Ui.Card(Ui.Column(Space.M,
             Ui.Text("Cover art", "title"),
             Ui.Text("Covers are downloaded from the platforms that sell each game and kept on this computer, up to 256 MB.", "caption", "wrap"),
@@ -55,7 +66,7 @@ internal sealed class SettingsPage : View<SettingsViewModel>
             Ui.Text(null, "caption").Bound(TextBlock.TextProperty, B(vm => vm.SchemaVersion)),
             Ui.Text("Running in a sandbox profile: the personal library is untouched.", "caption", "positive").VisibleWhen((SettingsViewModel vm) => vm.IsSandbox)));
 
-        var body = Ui.Column(Space.XL, header, motion, covers, data, about);
+        var body = Ui.Column(Space.XL, header, motion, never, covers, data, about);
         body.Margin = new Thickness(Space.XXL);
         body.MaxWidth = 760;
         body.HorizontalAlignment = HorizontalAlignment.Left;

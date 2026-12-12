@@ -1,5 +1,6 @@
 using GameLibrary.Application.Activity;
 using GameLibrary.Application.Artwork;
+using GameLibrary.Application.Recommendations;
 using GameLibrary.Application.Research;
 using GameLibrary.Integrations.Igdb;
 using GameLibrary.Integrations.Wikidata;
@@ -68,6 +69,7 @@ internal sealed class AppServices : IAsyncDisposable
         Activity = new ActivityCenter(Time, Log);
         Curation = new CurationService(Store, Library, Time);
         Identity = new IdentityService(Store, Library);
+        Recommendations = new RecommendationService(Store, Library, Time);
         Import = new ManualImportService(Store, Library);
         Settings = Store;
         Vault = profile.CreateVault();
@@ -99,6 +101,8 @@ internal sealed class AppServices : IAsyncDisposable
     public CurationService Curation { get; }
 
     public IdentityService Identity { get; }
+
+    public RecommendationService Recommendations { get; }
 
     public ManualImportService Import { get; }
 

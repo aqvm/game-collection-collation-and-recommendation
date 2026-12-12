@@ -77,16 +77,16 @@ Sprints are ordered capability increments, not calendar boxes. Each ends in work
 **Outcome:** The app gives one responsive, defensible recommendation rather than another overwhelming list.
 
 - [x] Define calibrated slider semantics and deterministic scoring formula.
-- [ ] Implement eligibility gates for purgatory, never-recommend, lifecycle constraints, and inferior editions.
+- [x] Implement eligibility gates for purgatory, never-recommend, lifecycle constraints, and inferior editions.
 - [x] Combine slider fit, backlog intent, neglect, confidence, and revealed preferences.
-- [ ] Show one recommendation with trait metrics, evidence confidence, score contribution, and natural-language explanation.
-- [ ] Recompute when sliders change without displaying an alternative queue.
-- [ ] Implement rejection/cooldown and metadata-correction-aware feedback.
-- [ ] Attribute subsequent play as positive signal conservatively.
-- [ ] Store algorithm version and complete recommendation event for debugging.
-- [ ] Validate with golden libraries and adversarial edge cases.
+- [x] Show one recommendation with trait metrics, evidence confidence, score contribution, and natural-language explanation.
+- [x] Recompute when sliders change without displaying an alternative queue.
+- [x] Implement rejection/cooldown and metadata-correction-aware feedback.
+- [x] Attribute subsequent play as positive signal conservatively.
+- [x] Store algorithm version and complete recommendation event for debugging.
+- [x] Validate with golden libraries and adversarial edge cases.
 
-**Progress (2026-12-12):** `RecommendationPolicy` v1 chooses one game and explains every point (see [slider semantics and scoring](Recommendations%20and%20Research.md#slider-semantics-and-scoring-v1)). `TraitPolicy` v2 spreads Neglect over 15 years instead of two, and treats the age of a never-played game from a platform's first import as a guess. The policy has golden and edge-case tests and gives varied, sensible answers on a real library. All eligibility rules exist in the policy, but "never recommend" and rejections are not stored yet, and there is no Tonight page yet.
+**Progress (2026-12-12):** `RecommendationPolicy` v1 chooses one game and explains every point (see [slider semantics and scoring](Recommendations%20and%20Research.md#slider-semantics-and-scoring-v1)). `TraitPolicy` v2 spreads Neglect over 15 years instead of two, and treats the age of a never-played game from a platform's first import as a guess. The policy has golden and edge-case tests and gives varied, sensible answers on a real library. The Tonight page shows the one game, a plain-language reason, what counted, and its six scales, which can be corrected in place. Sliders recompute the answer at once. "Not tonight", "I'll play this" and "Never suggest it" are stored with everything that produced the answer (schema 10), and each can be undone. "Never" can also be reversed in Settings. A rejection straight after a correction rests the game without counting against it later. A Steam sync credits an accepted pick only if playtime grew and the last session fell within three days. That credit is recorded and shown, but does not change scores yet. The sprint's demo runs as automated UI tests. It remains for the person to try the page on their own library.
 
 **Demo:** Move an individual slider, see the single recommendation and explanation change for the stated reason, correct bad metadata, reject it, and receive a new eligible game.
 

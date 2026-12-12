@@ -31,12 +31,12 @@ public sealed class ShellTests
     {
         await using var session = await UiSession.OpenAsync(seed: false);
 
-        session.Window.KeyPress(Key.D2, RawInputModifiers.Control, PhysicalKey.Digit2, "2");
+        session.Window.KeyPress(Key.D3, RawInputModifiers.Control, PhysicalKey.Digit3, "3");
         await session.SettleAsync();
         Assert.IsType<Features.Backlog.BacklogViewModel>(session.Shell.CurrentPage);
         Assert.True(session.Shell.Navigation.Single(item => item.Page == Destination.Backlog).IsSelected);
 
-        session.Window.KeyPress(Key.D5, RawInputModifiers.Control, PhysicalKey.Digit5, "5");
+        session.Window.KeyPress(Key.D6, RawInputModifiers.Control, PhysicalKey.Digit6, "6");
         await session.SettleAsync();
         Assert.IsType<Features.Settings.SettingsViewModel>(session.Shell.CurrentPage);
     }

@@ -9,7 +9,7 @@ using GameLibrary.Domain;
 namespace GameLibrary.Desktop.Shell;
 
 /// <summary>The pages a person can visit, in sidebar order.</summary>
-internal enum Destination { Library, Backlog, Duplicates, Connections, Settings }
+internal enum Destination { Tonight, Library, Backlog, Duplicates, Connections, Settings }
 
 /// <summary>
 /// What every page shares: the services, the current library view, notifications, dialogs, navigation,

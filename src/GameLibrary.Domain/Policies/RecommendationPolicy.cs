@@ -91,7 +91,7 @@ public static class RecommendationPolicy
                 contributions.Add(new("Close to what you play most", TastePoints * (likeness - 0.5) * 2));
         }
 
-        if (feedback.LastRejectedAt is { } rejected && now - rejected < RejectionFades)
+        if (feedback is { LastRejectedAt: { } rejected, RejectedAfterCorrection: false } && now - rejected < RejectionFades)
             contributions.Add(new($"You turned it down {Elapsed.Ago(now - rejected)}", -RejectionPoints * (1 - (now - rejected) / RejectionFades)));
 
         var ordered = contributions.OrderByDescending(item => Math.Abs(item.Points)).ToArray();

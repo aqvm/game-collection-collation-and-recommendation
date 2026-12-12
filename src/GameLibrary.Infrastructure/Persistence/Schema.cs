@@ -3,7 +3,7 @@ namespace GameLibrary.Infrastructure.Persistence;
 /// <summary>The current database schema. The version is kept in SQLite's <c>user_version</c>.</summary>
 internal static class Schema
 {
-    public const int Version = 9;
+    public const int Version = 10;
 
     public const string Create = """
         CREATE TABLE game (
@@ -148,6 +148,30 @@ internal static class Schema
             value       REAL NULL,
             changed_at  TEXT NOT NULL
         );
+        """ + Recommendations;
+
+    /// <summary>Answers to recommendations, each with the inputs and score that produced it, and the never-recommend list.</summary>
+    private const string Recommendations = """
+
+        CREATE TABLE recommendation (
+            id                TEXT PRIMARY KEY,
+            game_id           TEXT NOT NULL REFERENCES game (id) ON DELETE CASCADE,
+            decided_at        TEXT NOT NULL,
+            decision          TEXT NOT NULL,
+            after_correction  INTEGER NOT NULL CHECK (after_correction IN (0, 1)),
+            policy_version    INTEGER NOT NULL,
+            targets           TEXT NOT NULL,
+            eligible          INTEGER NOT NULL,
+            score             REAL NOT NULL,
+            contributions     TEXT NOT NULL,
+            playtime_minutes  INTEGER NOT NULL,
+            played_at         TEXT NULL
+        );
+
+        CREATE TABLE never_recommend (
+            game_id     TEXT PRIMARY KEY REFERENCES game (id) ON DELETE CASCADE,
+            changed_at  TEXT NOT NULL
+        );
         """;
 
     /// <summary>
@@ -193,6 +217,7 @@ internal static class Schema
             changed_at  TEXT NOT NULL
         );
         """),
+        (10, Recommendations),
     ];
 
     /// <summary>The first version of the current format; older databases take the legacy path.</summary>

@@ -8,6 +8,7 @@ using GameLibrary.Desktop.Features.Connections;
 using GameLibrary.Desktop.Features.Identity;
 using GameLibrary.Desktop.Features.Library;
 using GameLibrary.Desktop.Features.Settings;
+using GameLibrary.Desktop.Features.Tonight;
 using GameLibrary.Domain;
 using GameLibrary.Infrastructure;
 
@@ -50,11 +51,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         (_profile, _options) = (profile, options ?? new AppOptions());
         Navigation =
         [
-            new(Destination.Library, "Library", Icons.Library, "Ctrl+1"),
-            new(Destination.Backlog, "Backlog", Icons.Backlog, "Ctrl+2"),
-            new(Destination.Duplicates, "Duplicates", Icons.Duplicates, "Ctrl+3"),
-            new(Destination.Connections, "Connections", Icons.Connections, "Ctrl+4"),
-            new(Destination.Settings, "Settings", Icons.Settings, "Ctrl+5"),
+            new(Destination.Tonight, "Tonight", Icons.Moon, "Ctrl+1"),
+            new(Destination.Library, "Library", Icons.Library, "Ctrl+2"),
+            new(Destination.Backlog, "Backlog", Icons.Backlog, "Ctrl+3"),
+            new(Destination.Duplicates, "Duplicates", Icons.Duplicates, "Ctrl+4"),
+            new(Destination.Connections, "Connections", Icons.Connections, "Ctrl+5"),
+            new(Destination.Settings, "Settings", Icons.Settings, "Ctrl+6"),
         ];
     }
 
@@ -91,6 +93,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string LibrarySummary { get; private set; } = string.Empty;
 
+    public TonightViewModel? Tonight { get; private set; }
+
     public LibraryViewModel? Library { get; private set; }
 
     public BacklogViewModel? Backlog { get; private set; }
@@ -119,6 +123,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         var workspace = new Workspace(_services, Notifications, Dialogs);
         Workspace = workspace;
         Activity = new ActivityViewModel(_services.Activity, _services.Time);
+        Tonight = new TonightViewModel(workspace);
         Library = new LibraryViewModel(workspace);
         Backlog = new BacklogViewModel(workspace);
         Duplicates = new DuplicatesViewModel(workspace);
@@ -167,6 +172,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             item.IsSelected = item.Page == page;
         CurrentPage = page switch
         {
+            Destination.Tonight => Tonight,
             Destination.Library => Library,
             Destination.Backlog => Backlog,
             Destination.Duplicates => Duplicates,
@@ -177,6 +183,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             Library!.Reveal(shown);
         if (page == Destination.Backlog && game is { } highlighted)
             Backlog!.Highlight(highlighted);
+        if (page == Destination.Tonight)
+            Tonight!.Refresh();
         if (page == Destination.Settings)
             Settings!.Refresh();
     }
