@@ -99,9 +99,8 @@ Sprints are ordered capability increments, not calendar boxes. Each ends in work
 - [ ] Add genre radar by playtime and by count.
 - [ ] Add backlog, recommendation-dimension coverage, and ownership-by-platform visualizations.
 - [ ] Add accessible tables, filters, definitions, confidence, and duplicate policies for charts.
-- [ ] Establish visual language, motion primitives, optional sound design, and satisfying interaction states.
 - [ ] Add reduced-motion, mute/volume, keyboard, focus, contrast, and screen-reader acceptance checks.
-- [ ] Measure scrolling, animation frame time, memory, artwork cache, and time-to-interactive.
+- [ ] Measure scrolling, memory, artwork cache, and time-to-interactive.
 
 **Demo:** Repeated launches rotate non-repetitive, sourced insights; charts agree with filtered library facts; all delight features respect accessibility controls.
 
@@ -145,7 +144,59 @@ Sprints are ordered capability increments, not calendar boxes. Each ends in work
 
 **Demo:** A fresh Windows user installs, imports, understands active background work, exports diagnostics, restores a backup, and uninstalls cleanly.
 
+## Planned, position not yet decided
+
+### Interaction feel ("juice")
+
+**Outcome:** The app is fun simply to touch. Everything a person does gets an immediate, physical answer, and the moments that matter feel like they matter.
+
+Today motion is a 3-pixel lift on cover hover and a few short fades. Panes and dialogs appear at once, a dragged backlog row does not move, and finishing a game looks the same as editing a note.
+
+- [ ] Define the feel: a small set of springs, durations and distances in `Motion`, so every surface moves alike.
+- [ ] **First slice, tried by the person before going further:** covers that tilt and catch light under the pointer, backlog rows that lift and make room while dragged, and a real moment when a game is marked done.
+- [ ] Presses, toggles, chips and sliders that respond the instant they are touched.
+- [ ] Continuity: a cover travels into the detail pane, and panes, dialogs and notifications arrive from somewhere.
+- [ ] The Tonight reveal: the pick arrives with anticipation, and turning it down visibly sends it away.
+- [ ] Something to do just for fun, such as shuffling the library.
+- [ ] Optional sound, off by default, with volume and mute.
+- [ ] Reduced motion gives every moment a still equivalent. Keyboard, focus and screen-reader behaviour is unchanged.
+- [ ] Measure frame time while dragging and scrolling a real library. Motion never delays input.
+
+**Demo:** Someone who does not care about backlogs picks up the mouse and plays with the app for a minute. With reduced motion on, nothing is lost but the movement.
+
+**Depends on:** nothing. The Tonight reveal needs Sprint 4.
+
+### The full experience: missing DLC
+
+**Outcome:** Before starting a game, the person can see whether it has gameplay-meaningful DLC they do not own, and about what completing it would cost at full price.
+
+**Feasibility gate, first.** What was checked on 2026-12-12:
+
+| Need | Finding |
+|---|---|
+| Which DLC a game has | Available. The store's `appdetails` lists DLC app IDs without a key. |
+| Base price of each DLC | Available. `IStoreBrowseService/GetItems`, which the app already uses for tags, returns price, description, release date and review count for up to 50 items a call. |
+| Whether DLC is gameplay or cosmetic | No source says so directly. Steam gives the parent game's tags to its DLC, so tags do not help. Names and descriptions do ("expansion", "story pack" against "portrait", "soundtrack"). IGDB separates expansions from other DLC. |
+| **Which DLC the person owns** | **Unproven, and the sprint depends on it.** Steam's owned-games list leaves DLC out. `IStoreBrowseService/GetDLCForApps` is described by others as returning owned DLC, but refuses anonymous calls and has not been tried with a person's key. The fallbacks are reading Steam's local files, or the person ticking what they own. Never a Steam password or browser cookie. |
+
+- [ ] Settle DLC ownership and record the terms. If nothing automatic works, decide whether ticking by hand is worth shipping.
+- [ ] Model DLC as belonging to a game, never as a library game of its own. Keep the observed price with its currency, country and date.
+- [ ] `DlcPolicy`: gameplay, cosmetic or unsure, with the reason shown. The person's correction wins and survives later checks.
+- [ ] Avoid counting twice: season passes and bundles that contain other DLC, free DLC, unreleased DLC, and DLC no longer sold.
+- [ ] Flag games with missing gameplay DLC on their cover, with a library filter.
+- [ ] In the detail pane: what is owned, what is missing, each base price, and the total, labelled as an estimate with its date.
+- [ ] On Tonight: say when the pick has missing gameplay DLC. Never hide a game for it unless the person asks.
+- [ ] Refresh through the research queue, backlog first, with the same politeness rules.
+
+**Demo:** Open a strategy game with many expansions, see which gameplay DLC is missing and what it costs at full price, correct one misjudged item, and watch the flag and total update.
+
+**Later, not in this sprint:** checking sales and suggesting when to complete a game. Platforms other than Steam.
+
+**Depends on:** the research queue (Sprint 3).
+
 ## Later increments
+
+- [ ] Sale watching for missing DLC, with suggestions for when to complete a game.
 
 - [ ] macOS build, vault, packaging, launcher discovery, accessibility, and release validation.
 - [ ] Linux build, Wayland/X11 validation, vault, packaging, and launcher discovery.
