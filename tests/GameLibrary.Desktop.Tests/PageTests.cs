@@ -231,4 +231,20 @@ public sealed class PageTests
         Assert.Equal(string.Empty, connections.ApiKey);
         Assert.Contains(session.Workspace.View.Entries, entry => entry.Title == "Gloamwood" && entry.BestAchievements is { Unlocked: 70 });
     }
+
+    [AvaloniaFact]
+    public async Task Fetching_covers_shows_progress_then_its_outcome()
+    {
+        await using var session = await UiSession.OpenAsync();
+        await session.GoAsync(Destination.Settings);
+        var settings = session.Shell.Settings!;
+
+        await settings.FetchCoversCommand.ExecuteAsync(null);
+        await session.SettleAsync(() => !settings.IsFetchingCovers && settings.CoverStatus is { Length: > 0 });
+
+        Assert.True(session.Find<TextBlock>("CoverStatus").IsEffectivelyVisible);
+        Assert.Contains(session.Workspace.Notifications.Items, toast => toast.Message == settings.CoverStatus);
+        Assert.True(settings.FetchCoversCommand.CanExecute(null));
+        await session.CaptureAsync("10-settings-covers");
+    }
 }

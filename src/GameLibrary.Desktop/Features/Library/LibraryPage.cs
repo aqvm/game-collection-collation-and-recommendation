@@ -82,7 +82,6 @@ internal sealed class LibraryPage : View<LibraryViewModel>
             ItemTemplate = new FuncDataTemplate<GameCardViewModel>((_, _) => new GameCardView(), supportsRecycling: true),
             Margin = new Thickness(0, Space.XS, 0, Space.XL),
         }.Bound(ItemsRepeater.ItemsSourceProperty, B(vm => vm.Items));
-        _grid.AddHandler(PointerPressedEvent, OnCardPressed, handledEventsToo: true);
         _grid.ContextRequested += OnContextRequested;
         _grid.ElementPrepared += (_, e) => (e.Element.Width, e.Element.Height) = (_cardSize.Width, _cardSize.Height);
         _grid.SizeChanged += (_, e) => FitCards(e.NewSize.Width);
@@ -95,6 +94,9 @@ internal sealed class LibraryPage : View<LibraryViewModel>
             Padding = new Thickness(Space.XXL, 0, Space.XXL - 8, 0),
         }.Named("LibraryGrid").Labelled("Games");
         _scroller.KeyDown += OnGridKeyDown;
+        // Listening on the scroller (with a hit-testable background) lets a click between or below cards close the pane.
+        _scroller.Background = Brushes.Transparent;
+        _scroller.AddHandler(PointerPressedEvent, OnGridPressed, handledEventsToo: true);
 
         var empty = Parts.Empty(Icons.Library, Ui.Text(null, "muted", "wrap").Bound(TextBlock.TextProperty, B(vm => vm.EmptyMessage)))
             .VisibleWhen((LibraryViewModel vm) => vm.IsEmpty);
@@ -104,23 +106,71 @@ internal sealed class LibraryPage : View<LibraryViewModel>
             filters.Also(grid => grid.Margin = new Thickness(Space.XXL, 0, Space.XXL, Space.L)).Cell(row: 1),
             new Panel { Children = { _scroller, empty } }.Cell(row: 2));
 
+        var close = Ui.IconButton(Icons.Close, "Close (Esc)", classes: "pane-close")
+            .Bound(Button.CommandProperty, B(vm => vm.ClearSelectionCommand))
+            .VisibleWhen((LibraryViewModel vm) => vm.HasPane)
+            .Named("ClosePane");
+        close.HorizontalAlignment = HorizontalAlignment.Right;
+        close.VerticalAlignment = VerticalAlignment.Top;
+        close.Margin = new Thickness(0, Space.M, Space.M, 0);
+
         var pane = new Border
         {
             Width = 420,
             Background = Palette.Brush(Palette.Surface),
             BorderBrush = Palette.Brush(Palette.Divider),
             BorderThickness = new Thickness(1, 0, 0, 0),
-            Child = new ContentControl
+            Child = new Panel
             {
-                DataTemplates =
+                Children =
                 {
-                    new FuncDataTemplate<GameDetailViewModel>((_, _) => new GameDetailView(), supportsRecycling: true),
-                    new FuncDataTemplate<BulkActionsViewModel>((_, _) => new BulkActionsView()),
+                    new ContentControl
+                    {
+                        DataTemplates =
+                        {
+                            new FuncDataTemplate<GameDetailViewModel>((_, _) => new GameDetailView(), supportsRecycling: true),
+                            new FuncDataTemplate<BulkActionsViewModel>((_, _) => new BulkActionsView()),
+                        },
+                    }.Bound(ContentControl.ContentProperty, B(vm => vm.Pane)),
+                    Overview().HiddenWhen((LibraryViewModel vm) => vm.HasPane),
+                    close,
                 },
-            }.Bound(ContentControl.ContentProperty, B(vm => vm.Pane)),
-        }.Named("DetailPane").VisibleWhen((LibraryViewModel vm) => vm.HasPane);
+            },
+        }.Named("DetailPane");
 
         Content = Ui.Columns("*,Auto", main, pane);
+    }
+
+    /// <summary>
+    /// What the pane shows while nothing is selected. The pane never collapses: if it did, the grid would gain
+    /// width, change its column count, and every card would jump to a new place each time a selection changed.
+    /// </summary>
+    private static ScrollViewer Overview()
+    {
+        var states = new ItemsControl
+        {
+            ItemTemplate = Ui.Template<StateFilterViewModel>(filter => new Button
+            {
+                Command = filter.ChooseCommand,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Padding = new Thickness(Space.M, Space.S),
+                Content = Ui.Columns("*,Auto",
+                    Parts.State(filter.State!.Value, filter.Label, "body"),
+                    Ui.Text(null, "body", "muted").Bound(TextBlock.TextProperty, Bindings.Of((StateFilterViewModel f) => f.Count, count => count.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)))),
+            }.Styled("ghost").Tip($"Show only {filter.Label.ToLowerInvariant()} games")),
+        }.Bound(ItemsControl.ItemsSourceProperty, B(vm => vm.StateBreakdown));
+
+        return new ScrollViewer
+        {
+            Content = Ui.Column(Space.XL,
+                Ui.Column(Space.XS,
+                    Ui.Text("Your library", "title"),
+                    Ui.Text(null, "caption", "muted", "wrap").Bound(TextBlock.TextProperty, B(vm => vm.Summary))),
+                Parts.Section("By status", states),
+                Ui.Text("Select a game to see its copies, status and place in the backlog. Ctrl-click or Shift-click to select several.", "caption", "faint", "wrap"))
+                .Also(column => column.Margin = new Thickness(Space.XL, Space.XXL, Space.XL, Space.XL)),
+        }.Named("LibraryOverview");
     }
 
     private static ToggleButton ScopeButton(string label, LibraryScope scope, Avalonia.Data.BindingBase isChecked) => new ToggleButton
@@ -179,6 +229,13 @@ internal sealed class LibraryPage : View<LibraryViewModel>
         {
             _scroller.Focus();
             BringIntoView(vm.Move(0, extend: false));
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && vm.HasPane && e.Source is not TextBox)
+        {
+            // Wherever focus is on the page (the pane's own buttons included), Escape closes the pane.
+            vm.ClearSelection();
+            _scroller.Focus();
             e.Handled = true;
         }
     }
@@ -243,11 +300,19 @@ internal sealed class LibraryPage : View<LibraryViewModel>
             element.BringIntoView();
     }
 
-    private void OnCardPressed(object? sender, PointerPressedEventArgs e)
+    private void OnGridPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (ViewModel is not { } vm || CardAt(e.Source) is not { } card)
+        if (ViewModel is not { } vm || (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ScrollBar>().Any() == true)
             return;
         var point = e.GetCurrentPoint(this);
+        if (CardAt(e.Source) is not { } card)
+        {
+            // A click on empty space, as on a desktop, clears the selection and with it the pane.
+            if (point.Properties.IsLeftButtonPressed && !e.KeyModifiers.HasFlag(KeyModifiers.Control) && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+                vm.ClearSelection();
+            _scroller.Focus();
+            return;
+        }
         if (point.Properties.IsRightButtonPressed && card.IsSelected)
             return;
         var gesture = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? SelectionGesture.Extend

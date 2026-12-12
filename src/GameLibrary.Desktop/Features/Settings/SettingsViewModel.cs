@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GameLibrary.Application.Activity;
+using GameLibrary.Application.Artwork;
 using GameLibrary.Application.Ports;
 using GameLibrary.Desktop.Design;
 using GameLibrary.Desktop.Shell;
@@ -39,6 +41,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
         ];
         foreach (var option in MotionOptions)
             option.IsSelected = option.Preference == Motion.Preference;
+        // Cover fetching may also start on its own after launch, so the card follows the activity, not the button.
+        workspace.Services.Activity.Changed += OnActivityChanged;
         Refresh();
     }
 
@@ -55,7 +59,34 @@ internal sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial string CoverCache { get; private set; } = string.Empty;
 
+    /// <summary>True while covers are downloading, from this button or from the fetch that follows launch.</summary>
+    [ObservableProperty]
+    public partial bool IsFetchingCovers { get; private set; }
+
+    /// <summary>What the last or current cover fetch is doing, in words: progress while running, then its outcome.</summary>
+    [ObservableProperty]
+    public partial string? CoverStatus { get; private set; }
+
+    [ObservableProperty]
+    public partial bool CoverStatusFailed { get; private set; }
+
+    /// <summary>Between 0 and 100 while the amount of work is known; null while still finding out.</summary>
+    [ObservableProperty]
+    public partial double? CoverProgress { get; private set; }
+
     public void Refresh() => CoverCache = Presentation.Bytes(_workspace.Services.Artwork.CacheSizeInBytes);
+
+    private void OnActivityChanged(ActivityStatus status)
+    {
+        if (status.Kind != ArtworkService.FetchKind) return;
+        IsFetchingCovers = status.IsRunning;
+        CoverProgress = status.Fraction * 100;
+        CoverStatusFailed = status.State == ActivityState.Failed;
+        CoverStatus = status.IsRunning
+            ? status.Total is > 0 ? $"Downloading {status.Completed:N0} of {status.Total:N0} covers…" : "Looking for missing covers…"
+            : status.State == ActivityState.Cancelled ? "Stopped. Covers already downloaded are kept." : status.Detail;
+        if (!status.IsRunning) Refresh();
+    }
 
     private async Task ChooseMotionAsync(MotionOptionViewModel option)
     {
@@ -74,8 +105,18 @@ internal sealed partial class SettingsViewModel : ObservableObject
         Refresh();
     }
 
-    [RelayCommand]
-    private void FetchCovers() => _ = _workspace.Services.Artwork.FetchMissingAsync();
+    [RelayCommand(CanExecute = nameof(CanFetchCovers))]
+    private async Task FetchCovers()
+    {
+        var status = await _workspace.Services.Artwork.FetchMissingAsync();
+        var outcome = status.Detail ?? "Cover art is up to date.";
+        if (status.State == ActivityState.Failed) _workspace.Notifications.Show(outcome, ToastKind.Error);
+        else if (status.State == ActivityState.Completed) _workspace.Notifications.Show(outcome, ToastKind.Success);
+    }
+
+    private bool CanFetchCovers() => !IsFetchingCovers;
+
+    partial void OnIsFetchingCoversChanged(bool value) => FetchCoversCommand.NotifyCanExecuteChanged();
 
     [RelayCommand]
     private void OpenDataFolder()

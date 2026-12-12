@@ -77,6 +77,64 @@ public sealed class ShellTests
     }
 
     [AvaloniaFact]
+    public async Task The_detail_pane_closes_by_button_by_escape_and_by_clicking_empty_space()
+    {
+        await using var session = await UiSession.OpenAsync();
+        var library = session.Shell.Library!;
+        var cards = session.All<GameCardView>().OrderBy(card => card.TranslatePoint(default, session.Window)!.Value.Y)
+            .ThenBy(card => card.TranslatePoint(default, session.Window)!.Value.X).ToList();
+        Point At(Control control, double x, double y) => control.TranslatePoint(new Point(x, y), session.Window)!.Value;
+        void Click(Point point)
+        {
+            session.Window.MouseDown(point, MouseButton.Left);
+            session.Window.MouseUp(point, MouseButton.Left);
+        }
+        async Task OpenFirst()
+        {
+            Click(At(cards[0], cards[0].Bounds.Width / 2, cards[0].Bounds.Height / 3));
+            await session.SettleAsync(() => library.HasDetail);
+        }
+
+        await OpenFirst();
+        var close = session.Find<Button>("ClosePane");
+        Click(At(close, close.Bounds.Width / 2, close.Bounds.Height / 2));
+        await session.SettleAsync(() => !library.HasPane);
+        Assert.True(session.Find<ScrollViewer>("LibraryOverview").IsEffectivelyVisible);
+
+        await OpenFirst();
+        session.Find<Button>("ClosePane").Focus();
+        session.Window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        await session.SettleAsync(() => !library.HasPane);
+
+        await OpenFirst();
+        var gap = At(cards[0], cards[0].Bounds.Width + 9, cards[0].Bounds.Height / 2);
+        Click(gap);
+        await session.SettleAsync(() => !library.HasPane);
+    }
+
+    [AvaloniaFact]
+    public async Task Selecting_and_dismissing_never_moves_the_cards()
+    {
+        await using var session = await UiSession.OpenAsync();
+        var library = session.Shell.Library!;
+        Dictionary<string, Point> Positions() => session.All<GameCardView>()
+            .ToDictionary(card => ((GameCardViewModel)card.DataContext!).Title + card.GetHashCode(), card => card.TranslatePoint(default, session.Window)!.Value);
+        var before = Positions();
+
+        library.Select(library.Items[0], SelectionGesture.Replace);
+        await session.SettleAsync(() => library.HasDetail);
+        Assert.Equal(before, Positions());
+
+        library.Select(library.Items[1], SelectionGesture.Toggle);
+        await session.SettleAsync(() => library.HasBulk);
+        Assert.Equal(before, Positions());
+
+        library.ClearSelection();
+        await session.SettleAsync(() => !library.HasPane);
+        Assert.Equal(before, Positions());
+    }
+
+    [AvaloniaFact]
     public async Task Ctrl_click_builds_a_selection_with_bulk_actions()
     {
         await using var session = await UiSession.OpenAsync();
@@ -162,6 +220,7 @@ public sealed class ShellTests
         session.Window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
         await session.SettleAsync(() => session.Workspace.Dialogs.Current is null);
         await merging;
+        Assert.True(session.Shell.Library.HasDetail, "Escape in a dialog closes only the dialog.");
         Assert.Equal(31, session.Workspace.View.Entries.Count);
     }
 }

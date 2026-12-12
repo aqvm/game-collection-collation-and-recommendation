@@ -128,6 +128,8 @@ internal static class Theme
         AddButtonClass(styles, "primary", Palette.Accent, Palette.AccentHover, Palette.AccentPressed, Palette.AccentText);
         AddButtonClass(styles, "subtle", Palette.Raised, Palette.Overlay, Palette.Surface, Palette.Text);
         AddButtonClass(styles, "ghost", Colors.Transparent, Color.Parse("#14FFFFFF"), Color.Parse("#0CFFFFFF"), Palette.TextMuted, hoverForeground: Palette.Text);
+        // Sits over cover art, so it carries its own dark backing to stay legible on any image.
+        AddButtonClass(styles, "pane-close", Color.Parse("#B30B0D14"), Color.Parse("#E61A1D2A"), Color.Parse("#CC0B0D14"), Palette.Text);
         AddButtonClass(styles, "danger", Color.Parse("#26F87171"), Color.Parse("#40F87171"), Color.Parse("#1AF87171"), Palette.Danger);
 
         styles.Add(new Style(x => x.OfType<Button>().Class("icon"))

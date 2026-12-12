@@ -32,8 +32,16 @@ internal sealed class SettingsPage : View<SettingsViewModel>
             Ui.Text("Covers are downloaded from the platforms that sell each game and kept on this computer, up to 256 MB.", "caption", "wrap"),
             Ui.Row(Space.S, Ui.Text("In use:", "caption"), Ui.Text(null, "caption", "strong").Bound(TextBlock.TextProperty, B(vm => vm.CoverCache))),
             Ui.Row(Space.S,
-                Ui.Button(Icons.Sync, "Fetch missing covers", classes: ["subtle"]).Bound(Button.CommandProperty, B(vm => vm.FetchCoversCommand)),
-                Ui.Button("Clear cached covers…", classes: ["ghost"]).Bound(Button.CommandProperty, B(vm => vm.ClearCoverCacheCommand)))));
+                Ui.Button(Icons.Sync, "Fetch missing covers", classes: ["subtle"]).Bound(Button.CommandProperty, B(vm => vm.FetchCoversCommand)).Named("FetchCovers"),
+                Ui.Button("Clear cached covers…", classes: ["ghost"]).Bound(Button.CommandProperty, B(vm => vm.ClearCoverCacheCommand))),
+            new ProgressBar { Minimum = 0, Maximum = 100, MaxWidth = 360, HorizontalAlignment = HorizontalAlignment.Left }
+                .Bound(ProgressBar.ValueProperty, B(vm => vm.CoverProgress))
+                .Bound(ProgressBar.IsIndeterminateProperty, Bindings.Of((SettingsViewModel vm) => vm.CoverProgress, progress => progress is null))
+                .VisibleWhen((SettingsViewModel vm) => vm.IsFetchingCovers),
+            Ui.Text(null, "caption", "wrap").Named("CoverStatus")
+                .Bound(TextBlock.TextProperty, B(vm => vm.CoverStatus))
+                .Bound(ForegroundProperty, Bindings.Of((SettingsViewModel vm) => vm.CoverStatusFailed, failed => Palette.Brush(failed ? Palette.Danger : Palette.TextMuted)))
+                .Bound(IsVisibleProperty, Bindings.Of((SettingsViewModel vm) => vm.CoverStatus, status => !string.IsNullOrEmpty(status)))));
 
         var data = Ui.Card(Ui.Column(Space.M,
             Ui.Text("Your data", "title"),

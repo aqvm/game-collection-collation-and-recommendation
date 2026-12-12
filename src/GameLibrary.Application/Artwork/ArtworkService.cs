@@ -69,7 +69,13 @@ public sealed class ArtworkService(
 
         await library.RefreshAsync(progress.Cancellation).ConfigureAwait(false);
         var unavailable = missing.Length - cached;
-        return unavailable == 0 ? $"Cached {cached} covers." : $"Cached {cached} covers; {unavailable} have no cover available yet.";
+        var found = cached switch { 0 => "No new covers found", 1 => "Downloaded 1 cover", _ => $"Downloaded {cached:N0} covers" };
+        return unavailable switch
+        {
+            0 => found + ".",
+            1 => found + "; 1 game has no cover available yet.",
+            _ => $"{found}; {unavailable:N0} games have no cover available yet.",
+        };
     }
 
     private IEnumerable<Uri> Locations(LibraryEntry entry)

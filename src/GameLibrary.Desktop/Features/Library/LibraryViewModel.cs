@@ -79,6 +79,9 @@ internal sealed partial class LibraryViewModel : ObservableObject
 
     public IReadOnlyList<StateFilterViewModel> StateFilters { get; }
 
+    /// <summary>The library by status, shown in the pane while nothing is selected.</summary>
+    public IReadOnlyList<StateFilterViewModel> StateBreakdown => [.. StateFilters.Skip(1)];
+
     [ObservableProperty]
     public partial string Search { get; set; } = string.Empty;
 
