@@ -134,7 +134,7 @@ public sealed class IgdbTests
         await using var library = await TestLibrary.CreateAsync();
         using var client = new HttpClient(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.BadRequest)));
         var vault = new InMemoryVault();
-        var connection = new IgdbConnection(vault, library.Store, library.State, new IgdbMetadata(client, vault, TimeProvider.System).VerifyAsync);
+        var connection = new IgdbConnection(vault, library.Store, library.State, library.Activity, new IgdbMetadata(client, vault, TimeProvider.System).VerifyAsync);
 
         await Assert.ThrowsAsync<IgdbCredentialsRejectedException>(() => connection.ConnectAsync("id", "wrong"));
 
@@ -149,7 +149,7 @@ public sealed class IgdbTests
         await library.ObserveSteamAsync(new ObservedCopy("620", "Portal 2", 0, null));
         var game = library.View.Entries.Single().Id;
         var vault = new InMemoryVault();
-        var connection = new IgdbConnection(vault, library.Store, library.State, (_, _) => Task.CompletedTask);
+        var connection = new IgdbConnection(vault, library.Store, library.State, library.Activity, (_, _) => Task.CompletedTask);
         await connection.ConnectAsync(" test-client-1234 ", "secret");
         await library.Store.SaveResearchAsync(
             [new GameEvidence(game, EvidenceSource.Igdb, Now, [new WeightedTag("Puzzle", 1)]), new GameEvidence(game, EvidenceSource.SteamTags, Now, [new WeightedTag("Puzzle", 1)])],
@@ -164,6 +164,51 @@ public sealed class IgdbTests
         var entry = library.View[game];
         Assert.Equal([EvidenceSource.SteamTags], entry.Evidence.Select(item => item.Source));
         Assert.Empty(entry.Research);
+    }
+
+    [Fact]
+    public async Task Disconnecting_while_igdb_is_answering_leaves_nothing_behind()
+    {
+        await using var library = await TestLibrary.CreateAsync();
+        await library.ObserveSteamAsync(new ObservedCopy("620", "Portal 2", 0, null));
+        var source = new SlowSource();
+        var research = new ResearchService([source], library.Store, library.State, library.Activity, library.Clock, new ResearchOptions { PauseBetweenRequests = TimeSpan.Zero });
+        var connection = new IgdbConnection(new InMemoryVault(), library.Store, library.State, library.Activity, (_, _) => Task.CompletedTask);
+
+        var running = research.RunAsync();
+        await source.Asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var disconnecting = connection.DisconnectAsync();
+        // The answer arrives whatever happens, as it would if it were already on the wire.
+        source.Answer.SetResult();
+        await disconnecting;
+        await running;
+
+        var entry = (await library.State.RefreshAsync()).Entries.Single();
+        Assert.Empty(entry.Evidence);
+        Assert.Empty(entry.Research);
+    }
+
+    /// <summary>Answers only when told to, and ignores cancellation.</summary>
+    private sealed class SlowSource : IMetadataSource
+    {
+        public TaskCompletionSource Asked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Answer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public EvidenceSource Source => EvidenceSource.Igdb;
+
+        public int BatchSize => 50;
+
+        public ValueTask<bool> IsReadyAsync(CancellationToken cancellationToken) => ValueTask.FromResult(true);
+
+        public bool CanDescribe(ResearchSubject subject) => true;
+
+        public async Task<IReadOnlyList<GameEvidence>> DescribeAsync(IReadOnlyList<ResearchSubject> subjects, CancellationToken cancellationToken)
+        {
+            Asked.SetResult();
+            await Answer.Task;
+            return [.. subjects.Select(subject => new GameEvidence(subject.GameId, Source, Now, [new WeightedTag("Puzzle", 1)]))];
+        }
     }
 
     [Fact]

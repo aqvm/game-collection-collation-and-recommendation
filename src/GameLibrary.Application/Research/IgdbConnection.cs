@@ -1,3 +1,4 @@
+using GameLibrary.Application.Activity;
 using GameLibrary.Application.Library;
 using GameLibrary.Application.Ports;
 using GameLibrary.Domain;
@@ -45,6 +46,7 @@ public sealed class IgdbConnection(
     ISecretVault vault,
     IResearchStore store,
     LibraryState library,
+    ActivityCenter activity,
     Func<IgdbCredentials, CancellationToken, Task> verify)
 {
     public async Task<IgdbStatus> GetStatusAsync(CancellationToken cancellationToken = default)
@@ -65,10 +67,15 @@ public sealed class IgdbConnection(
         await vault.StoreAsync(IgdbCredentials.SecretReference, credentials.ClientSecret, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Research already under way could save an answer it is still waiting for, so it is stopped before anything is
+    /// deleted. The credentials go first, so research started meanwhile leaves IGDB out.
+    /// </summary>
     public async Task DisconnectAsync(CancellationToken cancellationToken = default)
     {
         await vault.RemoveAsync(IgdbCredentials.ClientIdReference, cancellationToken).ConfigureAwait(false);
         await vault.RemoveAsync(IgdbCredentials.SecretReference, cancellationToken).ConfigureAwait(false);
+        await activity.StopAsync(ResearchService.Kind).ConfigureAwait(false);
         await store.DeleteResearchAsync(EvidenceSource.Igdb, cancellationToken).ConfigureAwait(false);
         await library.RefreshAsync(cancellationToken).ConfigureAwait(false);
     }

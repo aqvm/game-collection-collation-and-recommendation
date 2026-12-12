@@ -26,6 +26,12 @@ public sealed partial class SqliteLibraryStore
                 UPDATE copy SET game_id = $target WHERE game_id = $source;
                 UPDATE OR IGNORE relationship SET from_game = $target WHERE from_game = $source AND to_game <> $target;
                 UPDATE OR IGNORE relationship SET to_game = $target WHERE to_game = $source AND from_game <> $target;
+                """, new { source, target }, transaction, cancellationToken).ConfigureAwait(false);
+            // Whatever could not move repeats one the target already has, or joined the two games being merged.
+            var dropped = await connection.QueryAsync(
+                "SELECT id, from_game, to_game, kind, created_at FROM relationship WHERE from_game = $source OR to_game = $source;",
+                ReadRelationship, new { source }, transaction, cancellationToken).ConfigureAwait(false);
+            await connection.ExecuteAsync("""
                 DELETE FROM relationship WHERE from_game = $source OR to_game = $source;
                 UPDATE game SET merged_into = $target WHERE id = $source;
                 """, new { source, target }, transaction, cancellationToken).ConfigureAwait(false);
@@ -35,7 +41,7 @@ public sealed partial class SqliteLibraryStore
             await SaveLifecycleAsync(connection, transaction, target, lifecycle, cancellationToken).ConfigureAwait(false);
             await SaveBacklogAsync(connection, transaction, backlog, cancellationToken).ConfigureAwait(false);
 
-            var details = new DecisionDetails(copies, relationships, into.Lifecycle, lifecycle, targetBacklog, backlog);
+            var details = new DecisionDetails(copies, relationships, into.Lifecycle, lifecycle, targetBacklog, backlog, dropped);
             return await RecordDecisionAsync(connection, transaction, IdentityDecisionKind.Merge, source, target, details, reason, cancellationToken).ConfigureAwait(false);
         }, cancellationToken);
 
@@ -109,6 +115,8 @@ public sealed partial class SqliteLibraryStore
             await connection.ExecuteAsync($"UPDATE OR IGNORE relationship SET {column} = $source WHERE id = $id AND {column} = $holder;",
                 new { source = decision.Source, holder, id = moved.Id }, transaction, cancellationToken).ConfigureAwait(false);
         }
+        foreach (var dropped in details.DroppedRelationships ?? [])
+            await RestoreRelationshipAsync(connection, transaction, dropped, decision.Source, cancellationToken).ConfigureAwait(false);
 
         if (holder != decision.Target) return;
         var current = await FindLiveGameAsync(connection, transaction, holder, cancellationToken).ConfigureAwait(false);
@@ -116,6 +124,22 @@ public sealed partial class SqliteLibraryStore
             await SaveLifecycleAsync(connection, transaction, holder, lifecycle, cancellationToken).ConfigureAwait(false);
         if (await LoadBacklogAsync(connection, transaction, holder, cancellationToken).ConfigureAwait(false) == details.MergedBacklog && details.TargetBacklogBefore is { } backlog)
             await SaveBacklogAsync(connection, transaction, backlog, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Puts back a relationship a merge had to drop. Its other game may have been merged since, in which case the
+    /// survivor takes its place, or deleted, in which case there is nothing left to relate.
+    /// </summary>
+    private static async Task RestoreRelationshipAsync(SqliteConnection connection, SqliteTransaction transaction, GameRelationship dropped, GameId revived, CancellationToken cancellationToken)
+    {
+        var other = dropped.Other(revived);
+        var exists = await connection.SingleOrDefaultAsync("SELECT id FROM game WHERE id = $other;", row => row.Text("id"), new { other }, transaction, cancellationToken).ConfigureAwait(false);
+        if (exists is null) return;
+        other = await ResolveLiveAsync(connection, transaction, other, cancellationToken).ConfigureAwait(false);
+        var (from, to) = dropped.From == revived ? (revived, other) : (other, revived);
+        await connection.ExecuteAsync(
+            "INSERT OR IGNORE INTO relationship (id, from_game, to_game, kind, created_at) VALUES ($id, $from, $to, $kind, $at);",
+            new { id = dropped.Id, from, to, kind = dropped.Kind, at = dropped.CreatedAt }, transaction, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Returns the separated copy to its original game; the separated game goes if it is left empty.</summary>
@@ -180,7 +204,9 @@ public sealed partial class SqliteLibraryStore
         Lifecycle? TargetLifecycleBefore,
         Lifecycle? MergedLifecycle,
         BacklogCuration? TargetBacklogBefore,
-        BacklogCuration? MergedBacklog)
+        BacklogCuration? MergedBacklog,
+        // Absent from merges recorded before dropped relationships were kept.
+        IReadOnlyList<GameRelationship>? DroppedRelationships = null)
     {
         public static DecisionDetails Empty { get; } = new([], [], null, null, null, null);
     }

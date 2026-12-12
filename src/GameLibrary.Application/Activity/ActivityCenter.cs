@@ -51,7 +51,7 @@ public sealed class ActivityCenter
     private readonly Lock _gate = new();
     private readonly List<ActivityStatus> _history = [];
     private readonly Dictionary<Guid, CancellationTokenSource> _cancellations = [];
-    private readonly Dictionary<string, Task<ActivityStatus>> _running = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (Guid Id, Task<ActivityStatus> Task)> _running = new(StringComparer.Ordinal);
 
     public ActivityCenter(TimeProvider time, IStructuredLogger log)
     {
@@ -82,13 +82,13 @@ public sealed class ActivityCenter
     {
         lock (_gate)
         {
-            if (_running.TryGetValue(kind, out var existing)) return existing;
+            if (_running.TryGetValue(kind, out var existing)) return existing.Task;
             var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             var now = _time.GetUtcNow();
             var progress = new Progress(this, new ActivityStatus(Guid.NewGuid(), kind, title, ActivityState.Running, "Starting", 0, null, null, now, now), cancellation.Token);
             _cancellations[progress.Id] = cancellation;
             var task = Task.Run(() => RunAsync(progress, work), CancellationToken.None);
-            _running[kind] = task;
+            _running[kind] = (progress.Id, task);
             return task;
         }
     }
@@ -97,6 +97,17 @@ public sealed class ActivityCenter
     {
         lock (_gate)
             if (_cancellations.TryGetValue(activityId, out var cancellation)) cancellation.Cancel();
+    }
+
+    /// <summary>Cancels the running activity of a kind, if there is one, and waits until it has really stopped.</summary>
+    public Task StopAsync(string kind)
+    {
+        lock (_gate)
+        {
+            if (!_running.TryGetValue(kind, out var running)) return Task.CompletedTask;
+            Cancel(running.Id);
+            return running.Task;
+        }
     }
 
     private async Task<ActivityStatus> RunAsync(Progress progress, Func<IActivityProgress, Task<string>> work)

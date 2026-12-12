@@ -273,8 +273,12 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     [RelayCommand]
     private async Task DisconnectIgdb()
     {
+        var wasResearching = _workspace.Services.Activity.IsRunning(ResearchService.Kind);
         await _workspace.TryAsync(() => Task.Run(() => _workspace.Services.Igdb.DisconnectAsync()), "IGDB is disconnected, and what it told us has been deleted.");
         await LoadIgdbAsync();
+        // Disconnecting stops research; the other sources carry on where they were.
+        if (wasResearching)
+            await _workspace.Services.Research.RunAsync();
     }
 
     // ---- Add one game by hand ----

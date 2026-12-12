@@ -37,6 +37,37 @@ public sealed class ReconciliationTests
     }
 
     [Fact]
+    public async Task A_title_the_platform_corrects_reaches_the_game_but_a_missing_name_does_not()
+    {
+        await using var library = await CreateAsync();
+        await library.ObserveSteamAsync(new ObservedCopy("10", "Steam app 10", 0, null));
+        await library.ObserveSteamAsync(new ObservedCopy("10", "Old Name", 0, null));
+        Assert.Equal("Old Name", Assert.Single(library.View.Entries).Title);
+
+        await library.ObserveSteamAsync(new ObservedCopy("10", "New Name", 0, null));
+        Assert.Equal("New Name", Assert.Single(library.View.Entries).Title);
+
+        await library.ObserveSteamAsync(new ObservedCopy("10", "Steam app 10", 0, null));
+        Assert.Equal("New Name", Assert.Single(library.View.Entries).Title);
+    }
+
+    [Fact]
+    public async Task A_corrected_title_never_replaces_a_merged_or_chosen_one()
+    {
+        await using var library = await CreateAsync();
+        await library.AddManualAsync(Manual("Shelf Title"));
+        await library.ObserveSteamAsync(new ObservedCopy("10", "Steam Title", 0, null));
+        await library.Identity.MergeAsync(library.Entry("Steam Title").Id, library.Entry("Shelf Title").Id);
+
+        await library.ObserveSteamAsync(new ObservedCopy("10", "Renamed", 0, null));
+        Assert.Equal("Shelf Title", Assert.Single(library.View.Entries).Title);
+
+        await library.Identity.SplitAsync(new CopyKey(Platforms.Steam, "10"), "My Title");
+        await library.ObserveSteamAsync(new ObservedCopy("10", "Renamed Again", 0, null));
+        Assert.Equal(["My Title", "Shelf Title"], library.View.Entries.Select(entry => entry.Title).Order());
+    }
+
+    [Fact]
     public async Task Playtest_titles_arrive_as_playtests()
     {
         await using var library = await CreateAsync();
@@ -193,6 +224,25 @@ public sealed class IdentityTests
 
         await change.Undo!(default);
         Assert.Equal(first, Assert.Single(library.View[remaster].Relationships).Other);
+    }
+
+    [Fact]
+    public async Task Undoing_a_merge_restores_relationships_it_had_to_drop()
+    {
+        await using var library = await CreateAsync();
+        await library.AddManualAsync(Manual("Saga", "A", "a"), Manual("Saga", "B", "b"), Manual("Saga Remastered", "A", "r"));
+        var (first, second, remaster) = (library.View.Entries[0].Id, library.View.Entries[1].Id, library.Entry("Saga Remastered").Id);
+        await library.Curation.RelateAsync(remaster, first, RelationshipKind.RemasterOf);
+        await library.Curation.RelateAsync(remaster, second, RelationshipKind.RemasterOf);
+        await library.Curation.RelateAsync(first, second, RelationshipKind.EditionOf);
+        async Task<GameRelationship[]> Relationships() => [.. (await library.Store.LoadAsync(default)).Relationships.OrderBy(relationship => relationship.Id)];
+        var before = await Relationships();
+
+        var change = await library.Identity.MergeAsync(first, second);
+        Assert.Single(await Relationships());
+
+        await change.Undo!(default);
+        Assert.Equal(before, await Relationships());
     }
 
     [Fact]

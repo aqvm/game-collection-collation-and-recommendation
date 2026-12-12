@@ -59,6 +59,7 @@ public sealed partial class SqliteLibraryStore
                 await connection.ExecuteAsync("UPDATE copy SET missing_since = $at WHERE platform = $platform AND product_id = $product;",
                     new { at = observation.ObservedAt, platform = copy.Platform, product = copy.Key.ProductId }, transaction, cancellationToken).ConfigureAwait(false);
 
+            await FollowCopyTitlesAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
             await AttributePlayAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
             return new ReconcileResult(added, updated, unchanged, vanished.Length);
         }, cancellationToken);
@@ -135,6 +136,7 @@ public sealed partial class SqliteLibraryStore
                 }
             }
 
+            await FollowCopyTitlesAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
             return new ImportResult(created, updated);
         }, cancellationToken);
 
@@ -163,6 +165,20 @@ public sealed partial class SqliteLibraryStore
             DELETE FROM copy WHERE platform = $platform;
             DELETE FROM game WHERE merged_into IS NULL AND NOT EXISTS (SELECT 1 FROM copy WHERE copy.game_id = game.id);
             """, new { platform }, transaction, cancellationToken), cancellationToken);
+
+    /// <summary>
+    /// A game with a single copy goes by that copy's title, so a corrected name reaches the whole app. A merged game
+    /// keeps the title of the game it was merged into, a separated game keeps the title the person gave it, and the
+    /// stand-in used when a platform leaves a name out (“Steam app 620”) never replaces a real title.
+    /// </summary>
+    private static Task<int> FollowCopyTitlesAsync(SqliteConnection connection, SqliteTransaction transaction, CancellationToken cancellationToken)
+        => connection.ExecuteAsync("""
+            UPDATE game SET title = only_copy.title
+            FROM (SELECT game_id, MIN(title) AS title, MIN(platform || ' app ' || product_id) AS stand_in
+                  FROM copy GROUP BY game_id HAVING COUNT(*) = 1) AS only_copy
+            WHERE only_copy.game_id = game.id AND game.title <> only_copy.title AND only_copy.title <> only_copy.stand_in
+              AND NOT EXISTS (SELECT 1 FROM identity_decision WHERE kind = 'Split' AND target_game = game.id);
+            """, transaction: transaction, cancellationToken: cancellationToken);
 
     private static Game NewGame(string title, LifecycleState state, Provenance provenance, bool excluded, DateTimeOffset at)
         => LifecyclePolicy.IsPlaytestTitle(title)

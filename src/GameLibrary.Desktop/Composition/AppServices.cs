@@ -79,7 +79,7 @@ internal sealed class AppServices : IAsyncDisposable
         Research = new ResearchService(
             options.ResearchSources ?? [new SteamStoreMetadata(_http, Time), igdb, new WikidataMetadata(_http, Time)],
             Store, Library, Activity, Time, options.Research);
-        Igdb = new IgdbConnection(Vault, Store, Library, options.VerifyIgdb ?? igdb.VerifyAsync);
+        Igdb = new IgdbConnection(Vault, Store, Library, Activity, options.VerifyIgdb ?? igdb.VerifyAsync);
     }
 
     public LibraryProfile Profile { get; }
