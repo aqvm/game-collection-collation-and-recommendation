@@ -16,8 +16,14 @@ public sealed record LibraryEntry(
     BacklogPlacement? Placement,
     LifecycleSuggestion? Suggestion,
     IReadOnlyList<RelatedGame> Relationships,
-    CoverArt? Artwork)
+    CoverArt? Artwork,
+    IReadOnlyList<TraitAssessment> Traits,
+    IReadOnlyList<GameEvidence> Evidence,
+    IReadOnlyList<ResearchAttempt> Research)
 {
+    /// <summary>The game's place on one scale, its correction applied.</summary>
+    public TraitAssessment Trait(Trait trait) => Traits.First(assessment => assessment.Trait == trait);
+
     public GameId Id => Game.Id;
 
     public string Title => Game.Title;
@@ -40,8 +46,9 @@ public sealed class LibraryView
 {
     private readonly Dictionary<GameId, LibraryEntry> _byId;
 
-    private LibraryView(IReadOnlyList<LibraryEntry> entries, IReadOnlyList<BacklogPlacement> backlog, IReadOnlyList<IdentityCandidate> candidates, IReadOnlyList<IdentityDecision> decisions, DateTimeOffset computedAt)
+    private LibraryView(IReadOnlyList<LibraryEntry> entries, IReadOnlyList<BacklogPlacement> backlog, IReadOnlyList<IdentityCandidate> candidates, IReadOnlyList<IdentityDecision> decisions, TasteProfile taste, DateTimeOffset computedAt)
     {
+        Taste = taste;
         Entries = entries;
         Backlog = backlog;
         IdentityCandidates = candidates;
@@ -71,6 +78,9 @@ public sealed class LibraryView
 
     public DateTimeOffset ComputedAt { get; }
 
+    /// <summary>What this person's play says about their taste, from which novelty is judged.</summary>
+    public TasteProfile Taste { get; }
+
     public LibraryEntry? Find(GameId id) => _byId.GetValueOrDefault(id);
 
     public LibraryEntry this[GameId id] => _byId[id];
@@ -96,6 +106,18 @@ public sealed class LibraryView
         var backlog = BacklogPolicy.Rank(facts, now);
         var placements = backlog.ToDictionary(placement => placement.GameId);
 
+        // Traits: evidence as gathered, judged against this person's taste, with their corrections on top.
+        var evidenceByGame = snapshot.Evidence.ToLookup(item => item.GameId);
+        var attemptsByGame = snapshot.Attempts.ToLookup(attempt => attempt.GameId);
+        var overrides = snapshot.Overrides.ToDictionary(item => (item.GameId, item.Trait), item => item.Value);
+        TraitFacts TraitFactsOf(Game game) => new(game, [.. copiesByGame[game.Id]], [.. evidenceByGame[game.Id].OrderBy(item => item.Source)]);
+        var taste = TraitPolicy.Taste(snapshot.Games.Select(TraitFactsOf));
+        IReadOnlyList<TraitAssessment> TraitsOf(Game game) =>
+        [
+            .. TraitPolicy.Assess(TraitFactsOf(game), taste, now)
+                .Select(assessment => overrides.TryGetValue((game.Id, assessment.Trait), out var value) ? assessment with { Override = value } : assessment),
+        ];
+
         var entries = snapshot.Games
             .OrderBy(game => game.Title, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(game => game.Id.Value)
@@ -115,7 +137,10 @@ public sealed class LibraryView
                     placements.GetValueOrDefault(game.Id),
                     LifecyclePolicy.Suggest(game, copies, now),
                     related,
-                    snapshot.Artwork.GetValueOrDefault(game.Id));
+                    snapshot.Artwork.GetValueOrDefault(game.Id),
+                    TraitsOf(game),
+                    [.. evidenceByGame[game.Id].OrderBy(item => item.Source)],
+                    [.. attemptsByGame[game.Id]]);
             })
             .ToArray();
 
@@ -126,6 +151,6 @@ public sealed class LibraryView
             snapshot.Games.Where(game => !game.IsExcluded),
             (first, second) => keptSeparate.Any(decision => decision.Concerns(first, second)));
 
-        return new LibraryView(entries, backlog, candidates, [.. snapshot.Decisions.OrderByDescending(decision => decision.DecidedAt)], now);
+        return new LibraryView(entries, backlog, candidates, [.. snapshot.Decisions.OrderByDescending(decision => decision.DecidedAt)], taste, now);
     }
 }

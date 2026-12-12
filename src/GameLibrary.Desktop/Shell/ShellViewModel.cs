@@ -145,8 +145,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>Starts work that should wait until the window is interactive, such as fetching missing covers.</summary>
     public void StartBackgroundWork()
     {
-        if (_services is { Options.FetchArtworkInBackground: true, Profile.IsSandbox: false })
-            _ = _services.Artwork.FetchMissingAsync();
+        if (_services is not { Profile.IsSandbox: false } services)
+            return;
+        // Covers first, since they are seen at once; then research, which is slow and polite by design.
+        var covers = services.Options.FetchArtworkInBackground ? services.Artwork.FetchMissingAsync() : Task.CompletedTask;
+        if (services.Options.ResearchInBackground)
+            _ = covers.ContinueWith(_ => services.Research.RunAsync(), TaskScheduler.Default);
     }
 
     [RelayCommand]

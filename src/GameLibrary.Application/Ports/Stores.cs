@@ -9,9 +9,12 @@ public sealed record LibrarySnapshot(
     IReadOnlyList<BacklogCuration> Backlog,
     IReadOnlyList<GameRelationship> Relationships,
     IReadOnlyList<IdentityDecision> Decisions,
-    IReadOnlyDictionary<GameId, CoverArt> Artwork)
+    IReadOnlyDictionary<GameId, CoverArt> Artwork,
+    IReadOnlyList<GameEvidence> Evidence,
+    IReadOnlyList<TraitOverride> Overrides,
+    IReadOnlyList<ResearchAttempt> Attempts)
 {
-    public static LibrarySnapshot Empty { get; } = new([], [], [], [], [], new Dictionary<GameId, CoverArt>());
+    public static LibrarySnapshot Empty { get; } = new([], [], [], [], [], new Dictionary<GameId, CoverArt>(), [], [], []);
 }
 
 /// <summary>A cached cover image and the colour drawn from it.</summary>
@@ -89,6 +92,16 @@ public interface IConnectionStore
     Task RecordSyncAsync(SyncRun run, CancellationToken cancellationToken);
 
     Task<SyncRun?> LastSyncAsync(string platform, CancellationToken cancellationToken);
+}
+
+/// <summary>Evidence gathered about games, what was tried, and the person's corrections.</summary>
+public interface IResearchStore
+{
+    /// <summary>Keeps the latest evidence per game and source, and records each attempt, in one transaction.</summary>
+    Task SaveResearchAsync(IReadOnlyList<GameEvidence> evidence, IReadOnlyList<ResearchAttempt> attempts, CancellationToken cancellationToken);
+
+    /// <summary>Sets or (with null) clears a correction. Every change is kept in the correction history.</summary>
+    Task SetTraitOverrideAsync(GameId game, Trait trait, double? value, DateTimeOffset changedAt, CancellationToken cancellationToken);
 }
 
 public interface ISettingsStore

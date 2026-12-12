@@ -60,15 +60,15 @@ Sprints are ordered capability increments, not calendar boxes. Each ends in work
 **Outcome:** Games acquire useful recommendation traits passively, transparently, and without harming foreground performance.
 
 - [x] Evaluate metadata providers for coverage, license, attribution, caching, limits, and cost. See [provider evaluation](research/sprint-3-metadata-providers.md): Steam store and player tags, Wikidata, and IGDB with the person's own credentials; no AI step.
-- [ ] Implement provider interfaces, evidence/provenance storage, and confidence aggregation.
-- [ ] Implement low-priority prioritized research queue with resource budgets, pause/cancel, checkpoint, retry, and provider backoff.
+- [x] Implement provider interfaces, evidence/provenance storage, and confidence aggregation.
+- [x] Implement low-priority prioritized research queue with resource budgets, pause/cancel, checkpoint, retry, and provider backoff.
 - [ ] Populate the six initial recommendation dimensions and tags.
-- [ ] Always retain a provisional assessment; flag very low confidence.
+- [x] Always retain a provisional assessment; flag very low confidence.
 - [ ] Create game-level evidence and correction UI.
 - [ ] Ensure user overrides persist across re-research and retain audit history.
 - [ ] Add recommendation-readiness and low-confidence coverage reporting.
 
-**Progress (2026-12-12):** The six scales and their evidence are modelled in the domain (`Traits.cs`), and `TraitPolicy` v1 turns evidence into explained values with confidence. The Steam and Wikidata sources are built behind `IMetadataSource` and checked against live data. Storage, the research queue, IGDB and the UI come next.
+**Progress (2026-12-12):** The six scales and their evidence are modelled in the domain (`Traits.cs`), and `TraitPolicy` v1 turns evidence into explained values with confidence. The Steam and Wikidata sources are built behind `IMetadataSource` and checked against live data. Evidence, attempts and corrections are stored (schema 9). The research queue runs after launch, backlog first, one request at a time, checkpointed after each request, and backs off when a source is busy. IGDB, the evidence and correction UI, and readiness reporting come next.
 
 **Demo:** Add an obscure game, continue using the app smoothly while research runs, inspect its sources/confidence, correct a trait, and re-run research without losing the override.
 

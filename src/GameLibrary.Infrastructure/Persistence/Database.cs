@@ -67,6 +67,9 @@ public sealed class Database
         if (version > Schema.Version)
             throw new InvalidOperationException($"This library was saved by a newer version of Game Library (schema {version}). Update the application to open it.");
 
+        if (version >= Schema.FirstCurrent)
+            return await UpgradeAsync(connection, path, version, cancellationToken).ConfigureAwait(false);
+
         var isLegacy = await TableExistsAsync(connection, "SchemaMigrations", cancellationToken).ConfigureAwait(false);
         var isEmpty = !isLegacy && await connection.ScalarAsync("SELECT count(*) FROM sqlite_master WHERE type = 'table';", cancellationToken: cancellationToken).ConfigureAwait(false) == 0;
         if (!isLegacy && !isEmpty)
@@ -94,6 +97,18 @@ public sealed class Database
         await connection.ExecuteAsync($"PRAGMA user_version = {Schema.Version};", transaction: transaction, cancellationToken: cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return new(reportedVersion, Schema.Version, backup);
+    }
+
+    /// <summary>Brings a current-format database forward one step at a time, after keeping a backup.</summary>
+    private static async Task<MigrationReport> UpgradeAsync(SqliteConnection connection, string path, int version, CancellationToken cancellationToken)
+    {
+        var backup = await BackUpAsync(connection, path, version, cancellationToken).ConfigureAwait(false);
+        await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var (_, sql) in Schema.Upgrades.Where(step => step.Version > version).OrderBy(step => step.Version))
+            await connection.ExecuteAsync(sql, transaction: transaction, cancellationToken: cancellationToken).ConfigureAwait(false);
+        await connection.ExecuteAsync($"PRAGMA user_version = {Schema.Version};", transaction: transaction, cancellationToken: cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return new(version, Schema.Version, backup);
     }
 
     /// <summary>Writes a consistent copy of the database beside it, named for its version and the time.</summary>

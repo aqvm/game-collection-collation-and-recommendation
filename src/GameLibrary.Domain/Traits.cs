@@ -73,3 +73,12 @@ public sealed record TraitAssessment(
     /// <summary>The neutral, honest starting point when nothing is known yet.</summary>
     public static TraitAssessment Provisional(Trait trait, int policyVersion) => new(trait, 0.5, 0, [], policyVersion);
 }
+
+/// <summary>What happened the last time a source was asked about a game.</summary>
+public enum ResearchOutcome { Found, NotFound, Failed }
+
+/// <summary>Remembered so a source is not asked again too soon, and never hammered about a game it does not know.</summary>
+public sealed record ResearchAttempt(GameId GameId, EvidenceSource Source, DateTimeOffset AttemptedAt, ResearchOutcome Outcome);
+
+/// <summary>A person's correction of one scale for one game. It outlives any later research.</summary>
+public sealed record TraitOverride(GameId GameId, Trait Trait, double Value, DateTimeOffset ChangedAt);

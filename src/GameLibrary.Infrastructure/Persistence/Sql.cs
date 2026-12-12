@@ -76,6 +76,10 @@ internal sealed class Row(SqliteDataReader reader)
 
     public int? IntOrNull(string column) => IsNull(column, out var ordinal) ? null : reader.GetInt32(ordinal);
 
+    public double Double(string column) => reader.GetDouble(reader.GetOrdinal(column));
+
+    public double? DoubleOrNull(string column) => IsNull(column, out var ordinal) ? null : reader.GetDouble(ordinal);
+
     public long? LongOrNull(string column) => IsNull(column, out var ordinal) ? null : reader.GetInt64(ordinal);
 
     public bool Flag(string column) => reader.GetInt64(reader.GetOrdinal(column)) != 0;

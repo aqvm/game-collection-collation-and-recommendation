@@ -3,7 +3,7 @@ namespace GameLibrary.Infrastructure.Persistence;
 /// <summary>The current database schema. The version is kept in SQLite's <c>user_version</c>.</summary>
 internal static class Schema
 {
-    public const int Version = 8;
+    public const int Version = 9;
 
     public const string Create = """
         CREATE TABLE game (
@@ -112,5 +112,89 @@ internal static class Schema
             key    TEXT PRIMARY KEY,
             value  TEXT NOT NULL
         );
+
+        CREATE TABLE evidence (
+            game_id         TEXT NOT NULL REFERENCES game (id) ON DELETE CASCADE,
+            source          TEXT NOT NULL,
+            retrieved_at    TEXT NOT NULL,
+            tags            TEXT NOT NULL,
+            main_hours      REAL NULL,
+            complete_hours  REAL NULL,
+            submissions     INTEGER NULL,
+            reference       TEXT NULL,
+            PRIMARY KEY (game_id, source)
+        );
+
+        CREATE TABLE research_attempt (
+            game_id       TEXT NOT NULL REFERENCES game (id) ON DELETE CASCADE,
+            source        TEXT NOT NULL,
+            attempted_at  TEXT NOT NULL,
+            outcome       TEXT NOT NULL,
+            PRIMARY KEY (game_id, source)
+        );
+
+        CREATE TABLE trait_override (
+            game_id     TEXT NOT NULL REFERENCES game (id) ON DELETE CASCADE,
+            trait       TEXT NOT NULL,
+            value       REAL NOT NULL CHECK (value BETWEEN 0 AND 1),
+            changed_at  TEXT NOT NULL,
+            PRIMARY KEY (game_id, trait)
+        );
+
+        CREATE TABLE trait_override_history (
+            id          INTEGER PRIMARY KEY,
+            game_id     TEXT NOT NULL REFERENCES game (id) ON DELETE CASCADE,
+            trait       TEXT NOT NULL,
+            value       REAL NULL,
+            changed_at  TEXT NOT NULL
+        );
         """;
+
+    /// <summary>
+    /// Steps from one current-format version to the next, each run once, in order, inside the upgrade transaction.
+    /// A fresh database gets <see cref="Create"/> instead, which already includes every step.
+    /// </summary>
+    public static readonly IReadOnlyList<(int Version, string Sql)> Upgrades =
+    [
+        (9, """
+        CREATE TABLE evidence (
+            game_id         TEXT NOT NULL REFERENCES game (id) ON DELETE CASCADE,
+            source          TEXT NOT NULL,
+            retrieved_at    TEXT NOT NULL,
+            tags            TEXT NOT NULL,
+            main_hours      REAL NULL,
+            complete_hours  REAL NULL,
+            submissions     INTEGER NULL,
+            reference       TEXT NULL,
+            PRIMARY KEY (game_id, source)
+        );
+
+        CREATE TABLE research_attempt (
+            game_id       TEXT NOT NULL REFERENCES game (id) ON DELETE CASCADE,
+            source        TEXT NOT NULL,
+            attempted_at  TEXT NOT NULL,
+            outcome       TEXT NOT NULL,
+            PRIMARY KEY (game_id, source)
+        );
+
+        CREATE TABLE trait_override (
+            game_id     TEXT NOT NULL REFERENCES game (id) ON DELETE CASCADE,
+            trait       TEXT NOT NULL,
+            value       REAL NOT NULL CHECK (value BETWEEN 0 AND 1),
+            changed_at  TEXT NOT NULL,
+            PRIMARY KEY (game_id, trait)
+        );
+
+        CREATE TABLE trait_override_history (
+            id          INTEGER PRIMARY KEY,
+            game_id     TEXT NOT NULL REFERENCES game (id) ON DELETE CASCADE,
+            trait       TEXT NOT NULL,
+            value       REAL NULL,
+            changed_at  TEXT NOT NULL
+        );
+        """),
+    ];
+
+    /// <summary>The first version of the current format; older databases take the legacy path.</summary>
+    public const int FirstCurrent = 8;
 }

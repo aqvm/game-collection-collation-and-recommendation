@@ -1,5 +1,7 @@
 using GameLibrary.Application.Activity;
 using GameLibrary.Application.Artwork;
+using GameLibrary.Application.Research;
+using GameLibrary.Integrations.Wikidata;
 using GameLibrary.Application.Curation;
 using GameLibrary.Application.Identity;
 using GameLibrary.Application.Import;
@@ -27,6 +29,14 @@ internal sealed record AppOptions
 
     /// <summary>Whether missing cover art is fetched in the background once the window is interactive.</summary>
     public bool FetchArtworkInBackground { get; init; } = true;
+
+    /// <summary>Whether games are researched in the background once the window is interactive.</summary>
+    public bool ResearchInBackground { get; init; } = true;
+
+    /// <summary>Replaces the research sources, for example with fakes in UI tests.</summary>
+    public IReadOnlyList<IMetadataSource>? ResearchSources { get; init; }
+
+    public ResearchOptions? Research { get; init; }
 }
 
 /// <summary>
@@ -59,6 +69,9 @@ internal sealed class AppServices : IAsyncDisposable
         Vault = profile.CreateVault();
         Steam = new SteamService(options.Steam ?? new SteamWebApiFactory(_http, Time), Vault, Store, Store, Curation, Library, Activity, Time);
         Artwork = new ArtworkService(new ArtworkCache(profile.ArtworkDirectory, _http), [new SteamArtworkSource()], Store, Library, Activity, Time);
+        Research = new ResearchService(
+            options.ResearchSources ?? [new SteamStoreMetadata(_http, Time), new WikidataMetadata(_http, Time)],
+            Store, Library, Activity, Time, options.Research);
     }
 
     public LibraryProfile Profile { get; }
@@ -90,6 +103,8 @@ internal sealed class AppServices : IAsyncDisposable
     public SteamService Steam { get; }
 
     public ArtworkService Artwork { get; }
+
+    public ResearchService Research { get; }
 
     public static async Task<AppServices> OpenAsync(LibraryProfile profile, AppOptions? options = null, CancellationToken cancellationToken = default)
     {
