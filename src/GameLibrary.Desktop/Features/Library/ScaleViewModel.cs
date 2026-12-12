@@ -6,8 +6,8 @@ using GameLibrary.Domain;
 
 namespace GameLibrary.Desktop.Features.Library;
 
-/// <summary>One line of why a game sits where it does on a scale.</summary>
-internal sealed record ScaleReason(string Description, string Toward);
+/// <summary>One line of why a game sits where it does on a scale. When it rests on a tag, the tag's meaning can be opened.</summary>
+internal sealed record ScaleReason(string Description, string Toward, IRelayCommand? OpenTag = null);
 
 /// <summary>Where the evidence for a game came from, and when.</summary>
 internal sealed record EvidenceSourceViewModel(string Name, string Retrieved, Uri? Reference);
@@ -33,7 +33,10 @@ internal sealed partial class ScaleViewModel : ObservableObject
         IsCorrected = assessment.IsOverridden;
         IsGuess = assessment.IsLowConfidence;
         Certainty = Describe(assessment, researched);
-        Reasons = [.. assessment.Reasons.Select(reason => new ScaleReason(reason.Description, Toward(reason.Pull, low, high)))];
+        Reasons = [.. assessment.Reasons.Select(reason => new ScaleReason(
+            reason.Description,
+            reason.IsPersonal ? $"{Toward(reason.Pull, low, high)}, by your meaning" : Toward(reason.Pull, low, high),
+            reason.Tag is { } tag ? new RelayCommand(() => workspace.OpenTag(tag)) : null))];
         Draft = Math.Round(Position * 100);
     }
 

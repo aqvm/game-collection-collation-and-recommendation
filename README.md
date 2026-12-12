@@ -11,6 +11,7 @@ What works today (Sprint 4):
 - **Connections:** import your full Steam library with your own Web API key. Add games from any other platform by hand, or import them in bulk from JSON with a preview before anything is written.
 - **Calm by design:** startup never contacts Steam. Background work shows what it is doing and can be cancelled. Every change can be undone (Ctrl+Z). Motion follows your Windows setting or your own choice.
 - **How it plays:** background research from Steam, Wikidata and, with your own credentials, IGDB places each game on six scales. You can see the sources and correct any of them.
+- **Tags:** see what each tag means on those scales and change it for every game at once, with a preview of which games would move.
 
 Library insights, more platforms and an installer belong to later sprints (see [Sprints](docs/Sprints.md)).
 

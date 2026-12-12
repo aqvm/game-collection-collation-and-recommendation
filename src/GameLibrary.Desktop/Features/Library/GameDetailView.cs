@@ -245,7 +245,11 @@ internal sealed class ScaleView : View<ScaleViewModel>
         var reasons = new ItemsControl
         {
             ItemTemplate = Ui.Template<ScaleReason>(reason => Ui.Row(Space.XS,
-                Ui.Text(reason.Description, "caption"),
+                reason.OpenTag is { } open
+                    ? Ui.Button(
+                        Ui.Text(reason.Description).Also(text => text.TextDecorations = [new TextDecoration { Location = TextDecorationLocation.Underline, Stroke = Palette.Brush(Palette.TextFaint) }]),
+                        open, classes: ["link"]).Labelled(reason.Description).Tip("See what this tag means, and change it")
+                    : Ui.Text(reason.Description, "caption"),
                 Ui.Text($"· {reason.Toward}", "caption", "faint"))),
         }.Bound(ItemsControl.ItemsSourceProperty, B(vm => vm.Reasons))
             .VisibleWhen((ScaleViewModel vm) => vm.ShowsReasons);

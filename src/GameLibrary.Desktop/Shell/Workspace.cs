@@ -9,7 +9,7 @@ using GameLibrary.Domain;
 namespace GameLibrary.Desktop.Shell;
 
 /// <summary>The pages a person can visit, in sidebar order.</summary>
-internal enum Destination { Tonight, Library, Backlog, Duplicates, Connections, Settings }
+internal enum Destination { Tonight, Library, Backlog, Duplicates, Connections, Tags, Settings }
 
 /// <summary>
 /// What every page shares: the services, the current library view, notifications, dialogs, navigation,
@@ -47,9 +47,14 @@ internal sealed class Workspace
 
     public event Action<Destination, GameId?>? NavigationRequested;
 
+    /// <summary>Asks for one tag to be opened on the tags page.</summary>
+    public event Action<string>? TagRequested;
+
     public bool CanUndo => _undo.Count > 0;
 
     public void Navigate(Destination page, GameId? game = null) => NavigationRequested?.Invoke(page, game);
+
+    public void OpenTag(string tag) => TagRequested?.Invoke(tag);
 
     /// <summary>
     /// Runs a change off the interface thread, then confirms it with a notification that can undo it.

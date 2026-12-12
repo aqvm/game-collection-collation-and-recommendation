@@ -46,7 +46,9 @@ public sealed record GameEvidence(
     string? Reference = null);
 
 /// <summary>One named reason a trait value moved, and by how much it was weighted.</summary>
-public sealed record TraitReason(string Description, EvidenceSource Source, double Pull, double Weight);
+/// <param name="Tag">The tag whose meaning this reason rests on, if it rests on one.</param>
+/// <param name="IsPersonal">True when that meaning is the person's own rather than the app's.</param>
+public sealed record TraitReason(string Description, EvidenceSource Source, double Pull, double Weight, string? Tag = null, bool IsPersonal = false);
 
 /// <summary>
 /// A game's place on one scale, with how sure the app is and exactly why. A person's correction is kept apart

@@ -150,6 +150,19 @@ internal static class Theme
             },
         });
 
+        // Sits in a line of small text and reads as part of it, but can be pressed.
+        AddButtonClass(styles, "link", Colors.Transparent, Colors.Transparent, Colors.Transparent, Palette.TextMuted, hoverForeground: Palette.AccentHover);
+        styles.Add(new Style(x => x.OfType<Button>().Class("link"))
+        {
+            Setters =
+            {
+                new Setter(TemplatedControl.PaddingProperty, new Thickness(0)),
+                new Setter(TemplatedControl.FontSizeProperty, TypeScale.Caption),
+                new Setter(TemplatedControl.FontWeightProperty, FontWeight.Normal),
+                new Setter(Layoutable.MinHeightProperty, 0d),
+            },
+        });
+
         // Chips: pill-shaped toggles for filters and lifecycle choices.
         styles.Add(new Style(x => x.OfType<ToggleButton>().Class("chip"))
         {

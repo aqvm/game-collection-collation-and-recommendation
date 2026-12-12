@@ -152,8 +152,17 @@ public sealed class TraitPolicyTests
         Assert.False(corrected.IsLowConfidence);
     }
 
-    // Calibration: real Steam player tags and Wikidata genres for three well-known games, recorded 2026-12-12.
-    // If a change to the tables moves any of these to the wrong side of a scale, the change is wrong.
+    [Theory]
+    [InlineData("Difficult")]
+    [InlineData("Souls-like")]
+    [InlineData("Competitive")]
+    [InlineData("Roguelike")]
+    public void How_demanding_a_game_is_says_nothing_about_thinking(string tag)
+        => Assert.Empty(Assess(Trait.Thinking, Facts(evidence: Tags(EvidenceSource.SteamTags, (tag, 1)))).Reasons);
+
+    // Calibration: real Steam player tags (and some Wikidata genres) for well-known games, recorded 2026-12-12.
+    // If a change to the tables moves any of these to the wrong side of a scale, the change is wrong. Only the person
+    // can redefine a side: their review of what tags mean moved Dark Souls III from thinking to vibing in version 3.
     private static TraitFacts Golden(string title) => title switch
     {
         "Portal 2" => Facts(evidence:
@@ -166,17 +175,23 @@ public sealed class TraitPolicyTests
             Tags(EvidenceSource.SteamTags, ("Farming Sim", 1), ("Pixel Graphics", 0.919), ("Multiplayer", 0.907), ("Life Sim", 0.894), ("Relaxing", 0.796), ("RPG", 0.796), ("Simulation", 0.645), ("Agriculture", 0.637), ("Crafting", 0.548), ("Sandbox", 0.548), ("Indie", 0.547), ("Building", 0.449), ("Open World", 0.427), ("Casual", 0.424), ("Singleplayer", 0.414), ("Dating Sim", 0.369), ("2D", 0.369), ("Cute", 0.349), ("Great Soundtrack", 0.308), ("Fishing", 0.281)),
             Tags(EvidenceSource.Wikidata, ("Farm life sim", 1)),
         ]),
-        _ => Facts(evidence:
+        "Hero Siege" => Facts(evidence: Tags(EvidenceSource.SteamTags, ("Action RPG", 1), ("Pixel Graphics", 0.969), ("Hack and Slash", 0.955), ("Action Roguelike", 0.937), ("RPG", 0.913), ("Multiplayer", 0.715), ("Co-op", 0.661), ("Roguelike", 0.631), ("Action", 0.618), ("Top-Down", 0.618), ("Indie", 0.616), ("Adventure", 0.612), ("2D", 0.608), ("Local Co-Op", 0.605), ("Bullet Hell", 0.587), ("Roguelite", 0.581), ("Fantasy", 0.252), ("Loot", 0.243), ("Difficult", 0.232), ("Singleplayer", 0.229))),
+        "Slay the Spire" => Facts(evidence: Tags(EvidenceSource.SteamTags, ("Roguelike Deckbuilder", 1), ("Card Game", 0.911), ("Card Battler", 0.878), ("Roguelike", 0.836), ("Deckbuilding", 0.657), ("Turn-Based", 0.601), ("Strategy", 0.475), ("Singleplayer", 0.413), ("Roguelite", 0.386), ("Replay Value", 0.328), ("Indie", 0.312), ("Difficult", 0.217), ("Dungeon Crawler", 0.197), ("Mouse Only", 0.164), ("RPG", 0.149), ("2D", 0.099), ("Fantasy", 0.089), ("Procedural Generation", 0.087), ("Great Soundtrack", 0.083), ("Casual", 0.058))),
+        "Dark Souls III" => Facts(evidence:
         [
             Tags(EvidenceSource.SteamTags, ("Souls-like", 1), ("Dark Fantasy", 0.814), ("Difficult", 0.719), ("RPG", 0.614), ("Atmospheric", 0.545), ("Lore-Rich", 0.466), ("Third Person", 0.439), ("Exploration", 0.392), ("Story Rich", 0.389), ("Action RPG", 0.369), ("Co-op", 0.359), ("Great Soundtrack", 0.353), ("Adventure", 0.342), ("Action", 0.34), ("Multiplayer", 0.332), ("PvP", 0.322), ("Open World", 0.319), ("Singleplayer", 0.253), ("Character Customization", 0.203), ("Replay Value", 0.201)),
             Tags(EvidenceSource.Wikidata, ("Action role-playing game", 1), ("Soulslike", 1), ("Dark fantasy video game", 1)),
         ]),
+        _ => throw new ArgumentOutOfRangeException(nameof(title), title, "No calibration tags are recorded for that game."),
     };
 
     [Theory]
-    [InlineData("Portal 2", Trait.Thinking, 0.0, 0.4)]
+    [InlineData("Portal 2", Trait.Thinking, 0.0, 0.45)]
     [InlineData("Stardew Valley", Trait.Thinking, 0.7, 1.0)]
-    [InlineData("Dark Souls III", Trait.Thinking, 0.0, 0.45)]
+    [InlineData("Dark Souls III", Trait.Thinking, 0.6, 0.9)]
+    [InlineData("Hero Siege", Trait.Thinking, 0.7, 1.0)]
+    [InlineData("Slay the Spire", Trait.Thinking, 0.0, 0.3)]
+    [InlineData("Hero Siege", Trait.Intensity, 0.65, 1.0)]
     [InlineData("Stardew Valley", Trait.Intensity, 0.0, 0.25)]
     [InlineData("Dark Souls III", Trait.Intensity, 0.8, 1.0)]
     [InlineData("Portal 2", Trait.Session, 0.0, 0.5)]

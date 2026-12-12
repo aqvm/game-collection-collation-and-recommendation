@@ -36,7 +36,7 @@ public sealed class ShellTests
         Assert.IsType<Features.Backlog.BacklogViewModel>(session.Shell.CurrentPage);
         Assert.True(session.Shell.Navigation.Single(item => item.Page == Destination.Backlog).IsSelected);
 
-        session.Window.KeyPress(Key.D6, RawInputModifiers.Control, PhysicalKey.Digit6, "6");
+        session.Window.KeyPress(Key.D7, RawInputModifiers.Control, PhysicalKey.Digit7, "7");
         await session.SettleAsync();
         Assert.IsType<Features.Settings.SettingsViewModel>(session.Shell.CurrentPage);
     }

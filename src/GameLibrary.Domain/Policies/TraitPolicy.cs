@@ -20,12 +20,13 @@ public sealed record TraitFacts(Game Game, IReadOnlyList<PlatformCopy> Copies, I
 /// <summary>
 /// Places a game on the six recommendation scales from named evidence. Every value is a weighted average of
 /// pulls from specific tags or facts, so it can always be explained, and its confidence grows with how much
-/// evidence agrees. Nothing here is learned or opaque: the tables below are the whole policy.
+/// evidence agrees. Nothing here is learned or opaque: the tables below, and the person's own meanings
+/// for tags where they disagree with them, are the whole policy.
 /// </summary>
 public static class TraitPolicy
 {
     /// <summary>Recorded with every assessment so a changed table is never mistaken for changed evidence.</summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     /// <summary>Evidence weight at which confidence reaches about two thirds.</summary>
     private const double ConfidenceScale = 1.0;
@@ -40,16 +41,21 @@ public static class TraitPolicy
 
     public static IReadOnlyList<Trait> All { get; } = Enum.GetValues<Trait>();
 
-    public static IReadOnlyList<TraitAssessment> Assess(TraitFacts facts, TasteProfile taste, DateTimeOffset now)
+    /// <summary>The scales a tag can mean something on. Novelty follows taste and neglect follows play, so tags have no say there.</summary>
+    public static IReadOnlyList<Trait> FromTagMeanings { get; } = [Trait.Thinking, Trait.Session, Trait.Intensity, Trait.Commitment];
+
+    /// <param name="meanings">The person's own tag meanings, which beat the defaults. Corrections to one game beat both, and are applied by the caller.</param>
+    public static IReadOnlyList<TraitAssessment> Assess(TraitFacts facts, TasteProfile taste, DateTimeOffset now, TagMeanings? meanings = null)
     {
+        meanings ??= TagMeanings.None;
         var tags = TagsOf(facts.Evidence);
         return
         [
             Novelty(tags, taste),
-            FromTags(Trait.Thinking, tags, Tables.Thinking),
-            FromTags(Trait.Session, tags, Tables.Session),
-            FromTags(Trait.Intensity, tags, Tables.Intensity),
-            Commitment(tags, facts.Evidence),
+            FromTags(Trait.Thinking, tags, facts.Evidence, meanings),
+            FromTags(Trait.Session, tags, facts.Evidence, meanings),
+            FromTags(Trait.Intensity, tags, facts.Evidence, meanings),
+            FromTags(Trait.Commitment, tags, facts.Evidence, meanings),
             Neglect(facts, now),
         ];
     }
@@ -103,22 +109,37 @@ public static class TraitPolicy
         _ => 0.5,
     };
 
-    private static TraitAssessment FromTags(Trait trait, IReadOnlyList<SourcedTag> tags, FrozenDictionary<string, double> table)
+    /// <summary>Where a tag pulls a game on a scale unless the person says otherwise, or null if it says nothing.</summary>
+    public static double? DefaultMeaning(string tag, Trait trait) => Tables.For(trait).TryGetValue(tag, out var pull) ? pull : null;
+
+    /// <summary>Where a tag pulls a game on a scale: the person's own meaning if there is one, otherwise the default.</summary>
+    public static double? Meaning(string tag, Trait trait, TagMeanings meanings)
+        => meanings.Find(tag, trait) is { } personal ? personal.Pull : DefaultMeaning(tag, trait);
+
+    /// <summary>How much a tag counts whichever way it pulls.</summary>
+    public static double Importance(string tag) => Tables.Importance(tag);
+
+    /// <summary>Places a game on one of the <see cref="FromTagMeanings"/> scales, as it would be under the given meanings.</summary>
+    public static TraitAssessment FromTags(Trait trait, IReadOnlyList<GameEvidence> evidence, TagMeanings meanings)
+        => FromTags(trait, TagsOf(evidence), evidence, meanings);
+
+    private static TraitAssessment FromTags(Trait trait, IReadOnlyList<SourcedTag> tags, IReadOnlyList<GameEvidence> evidence, TagMeanings meanings)
     {
-        var reasons = tags
-            .Where(tag => table.ContainsKey(tag.Name))
-            .Select(tag => new TraitReason($"Tagged {tag.Name}", tag.Source, table[tag.Name], tag.Strength * Tables.Importance(tag.Name)))
-            .ToList();
+        // How long a game takes is better measured than guessed, so tags count for less on commitment.
+        var trust = trait == Trait.Commitment ? 0.5 : 1;
+        var reasons = new List<TraitReason>();
+        foreach (var tag in tags)
+        {
+            if (Meaning(tag.Name, trait, meanings) is { } pull)
+                reasons.Add(new TraitReason($"Tagged {tag.Name}", tag.Source, pull, tag.Strength * Tables.Importance(tag.Name) * trust, tag.Name, meanings.Find(tag.Name, trait) is not null));
+        }
+        if (trait == Trait.Commitment)
+            AddMeasuredTime(reasons, evidence);
         return Combine(trait, reasons);
     }
 
-    private static TraitAssessment Commitment(IReadOnlyList<SourcedTag> tags, IReadOnlyList<GameEvidence> evidence)
+    private static void AddMeasuredTime(List<TraitReason> reasons, IReadOnlyList<GameEvidence> evidence)
     {
-        var reasons = tags
-            .Where(tag => Tables.Commitment.ContainsKey(tag.Name))
-            .Select(tag => new TraitReason($"Tagged {tag.Name}", tag.Source, Tables.Commitment[tag.Name], tag.Strength * Tables.Importance(tag.Name) * 0.5))
-            .ToList();
-
         // A measured completion time outweighs any tag; the more people reported it, the more it counts.
         var measured = evidence
             .Where(item => item.TimeToBeat?.MainHours is > 0)
@@ -130,7 +151,6 @@ public static class TraitPolicy
             var weight = 1.5 + Math.Min(1.5, Math.Log(1 + reports) / 3);
             reasons.Add(new TraitReason($"About {Playtime.Format((int)Math.Round(hours * 60))} to finish", measured.Source, Logarithmic(hours, 2, 100), weight));
         }
-        return Combine(Trait.Commitment, reasons);
     }
 
     /// <summary>
@@ -178,7 +198,14 @@ public static class TraitPolicy
             return TraitAssessment.Provisional(trait, Version);
         var value = reasons.Sum(reason => reason.Pull * reason.Weight) / weight;
         var confidence = 1 - Math.Exp(-weight / ConfidenceScale);
-        var shown = reasons.OrderByDescending(reason => reason.Weight).ThenBy(reason => reason.Description, StringComparer.Ordinal).Take(ReasonsShown).ToList();
+
+        // The weightiest reasons are shown, but one resting on the person's own meaning always keeps its place,
+        // so they can see where what they said was used.
+        var shown = reasons
+            .OrderByDescending(reason => reason.IsPersonal).ThenByDescending(reason => reason.Weight).ThenBy(reason => reason.Description, StringComparer.Ordinal)
+            .Take(ReasonsShown)
+            .OrderByDescending(reason => reason.Weight).ThenBy(reason => reason.Description, StringComparer.Ordinal)
+            .ToList();
         return new TraitAssessment(trait, Math.Clamp(value, 0, 1), Math.Round(confidence, 3), shown, Version);
     }
 
@@ -193,37 +220,50 @@ public static class TraitPolicy
     /// </summary>
     private static class Tables
     {
+        /// <summary>
+        /// Thinking is stopping to plan, work out or decide; vibing is letting hands and instinct play. How hard or
+        /// how calm a game is belongs to <see cref="Intensity"/>, so Difficult and Souls-like are left out here.
+        /// </summary>
         public static readonly FrozenDictionary<string, double> Thinking = Table(
-            ("Puzzle", 0.1), ("Logic", 0.05), ("Strategy", 0.15), ("Turn-Based Strategy", 0.1), ("Turn-Based Tactics", 0.1),
-            ("Tactical", 0.2), ("Grand Strategy", 0.05), ("4X", 0.05), ("Deckbuilding", 0.15), ("Card Game", 0.25),
-            ("Programming", 0.0), ("Automation", 0.1), ("Management", 0.2), ("Detective", 0.15), ("Investigation", 0.15),
-            ("City Builder", 0.25), ("Real Time Tactics", 0.15), ("RTS", 0.15), ("Chess", 0.0), ("Immersive Sim", 0.3),
-            ("Souls-like", 0.2), ("Difficult", 0.25), ("Precision Platformer", 0.25), ("Bullet Hell", 0.3), ("Competitive", 0.3),
-            ("Relaxing", 0.9), ("Atmospheric", 0.8), ("Walking Simulator", 0.95), ("Casual", 0.85), ("Exploration", 0.75),
-            ("Cozy", 0.95), ("Wholesome", 0.9), ("Visual Novel", 0.8), ("Idler", 1.0), ("Farming Sim", 0.85),
-            ("Life Sim", 0.85), ("Beautiful", 0.75), ("Story Rich", 0.7), ("Sandbox", 0.65), ("Music", 0.8), ("Driving", 0.75));
+            ("Chess", 0.0), ("Programming", 0.0), ("4X", 0.05), ("Grand Strategy", 0.05), ("Logic", 0.05),
+            ("Automation", 0.1), ("Puzzle", 0.1), ("Puzzle Platformer", 0.1), ("Resource Management", 0.1),
+            ("Turn-Based", 0.1), ("Turn-Based Strategy", 0.1), ("Turn-Based Tactics", 0.1), ("Detective", 0.15),
+            ("Investigation", 0.15), ("Real Time Tactics", 0.15), ("Strategy", 0.15), ("Management", 0.2), ("Tactical", 0.2),
+            ("Card Game", 0.25), ("City Builder", 0.25), ("Board Game", 0.3), ("Card Battler", 0.3), ("Choices Matter", 0.3),
+            ("Deckbuilding", 0.3), ("Immersive Sim", 0.3), ("RTS", 0.3), ("Roguelike Deckbuilder", 0.3),
+            ("Strategy RPG", 0.3), ("Tactical RPG", 0.3), ("Tower Defense", 0.3), ("Turn-Based Combat", 0.3),
+            ("Sandbox", 0.65), ("Action", 0.7), ("Action RPG", 0.7), ("Action Roguelike", 0.7), ("FPS", 0.7),
+            ("Platformer", 0.7), ("Precision Platformer", 0.7), ("Relaxing", 0.7), ("Shooter", 0.7), ("Beautiful", 0.75),
+            ("Driving", 0.75), ("Exploration", 0.75), ("Atmospheric", 0.8), ("Music", 0.8), ("Visual Novel", 0.8),
+            ("Casual", 0.85), ("Farming Sim", 0.85), ("Life Sim", 0.85), ("Arcade", 0.9), ("Bullet Heaven", 0.9),
+            ("Bullet Hell", 0.9), ("Hack and Slash", 0.9), ("Shoot 'Em Up", 0.9), ("Wholesome", 0.9), ("Cozy", 0.95),
+            ("Walking Simulator", 0.95), ("Idler", 1.0));
 
         public static readonly FrozenDictionary<string, double> Session = Table(
-            ("Arcade", 0.1), ("Score Attack", 0.1), ("Party Game", 0.15), ("Shoot 'Em Up", 0.15), ("Bullet Hell", 0.15),
-            ("Fighting", 0.2), ("Rhythm", 0.2), ("Short", 0.2), ("Twin Stick Shooter", 0.2), ("Idler", 0.1),
-            ("Roguelike", 0.25), ("Roguelite", 0.3), ("Card Game", 0.3), ("Puzzle", 0.3), ("Racing", 0.3), ("Sports", 0.35),
-            ("Platformer", 0.4), ("Grand Strategy", 0.95), ("4X", 0.95), ("MMORPG", 0.95), ("Colony Sim", 0.9),
-            ("Automation", 0.85), ("CRPG", 0.85), ("JRPG", 0.8), ("Open World", 0.8), ("City Builder", 0.8),
-            ("RPG", 0.75), ("Survival", 0.75), ("Management", 0.75), ("Sandbox", 0.7), ("Simulation", 0.65), ("Story Rich", 0.6));
+            ("Arcade", 0.1), ("Fighting", 0.1), ("Idler", 0.1), ("Score Attack", 0.1), ("Bullet Hell", 0.15),
+            ("Party Game", 0.15), ("Shoot 'Em Up", 0.15), ("Rhythm", 0.2), ("Short", 0.2), ("Twin Stick Shooter", 0.2),
+            ("Roguelike", 0.25), ("Action Roguelike", 0.3), ("Bullet Heaven", 0.3), ("Card Game", 0.3), ("Casual", 0.3),
+            ("Puzzle", 0.3), ("Racing", 0.3), ("Roguelike Deckbuilder", 0.3), ("Roguelite", 0.3), ("Tower Defense", 0.3),
+            ("Sports", 0.35), ("RTS", 0.7), ("Sandbox", 0.7), ("Tactical RPG", 0.7), ("Turn-Based Strategy", 0.7),
+            ("Management", 0.75), ("RPG", 0.75), ("Survival", 0.75), ("City Builder", 0.8), ("JRPG", 0.8),
+            ("Open World", 0.8), ("Automation", 0.85), ("CRPG", 0.85), ("Colony Sim", 0.9), ("4X", 0.95),
+            ("Grand Strategy", 0.95), ("MMORPG", 0.95));
 
         public static readonly FrozenDictionary<string, double> Intensity = Table(
-            ("Relaxing", 0.0), ("Cozy", 0.05), ("Idler", 0.05), ("Wholesome", 0.1), ("Farming Sim", 0.1),
-            ("Walking Simulator", 0.1), ("Life Sim", 0.15), ("Casual", 0.2), ("Family Friendly", 0.2), ("Cute", 0.25),
-            ("Visual Novel", 0.25), ("Puzzle", 0.3), ("Souls-like", 1.0), ("Bullet Hell", 0.95), ("Difficult", 0.9),
-            ("Precision Platformer", 0.9), ("Survival Horror", 0.9), ("Horror", 0.85), ("Psychological Horror", 0.85),
-            ("Fast-Paced", 0.85), ("Competitive", 0.85), ("PvP", 0.85), ("FPS", 0.8), ("Fighting", 0.8),
-            ("Hack and Slash", 0.8), ("Shooter", 0.75), ("Gore", 0.75), ("Action", 0.7), ("Survival", 0.7),
-            ("Roguelike", 0.7), ("Stealth", 0.65));
+            ("Relaxing", 0.0), ("Cozy", 0.05), ("Idler", 0.05), ("Farming Sim", 0.1), ("Walking Simulator", 0.1),
+            ("Wholesome", 0.1), ("Life Sim", 0.15), ("Casual", 0.2), ("Family Friendly", 0.2), ("Cute", 0.25),
+            ("Visual Novel", 0.25), ("Point & Click", 0.3), ("Puzzle", 0.3), ("Turn-Based", 0.3), ("Stealth", 0.65),
+            ("Action", 0.7), ("Action RPG", 0.7), ("Action Roguelike", 0.7), ("Arcade", 0.7), ("Perma Death", 0.7),
+            ("Survival", 0.7), ("Gore", 0.75), ("Shooter", 0.75), ("Hack and Slash", 0.8), ("Competitive", 0.85),
+            ("Fast-Paced", 0.85), ("Horror", 0.85), ("Psychological Horror", 0.85), ("PvP", 0.85), ("Difficult", 0.9),
+            ("FPS", 0.9), ("Fighting", 0.9), ("Precision Platformer", 0.9), ("Survival Horror", 0.9), ("Bullet Hell", 0.95),
+            ("Souls-like", 1.0));
 
         public static readonly FrozenDictionary<string, double> Commitment = Table(
-            ("Short", 0.1), ("Arcade", 0.2), ("Linear", 0.3), ("Visual Novel", 0.4), ("Metroidvania", 0.5),
-            ("Story Rich", 0.5), ("RPG", 0.75), ("Open World", 0.8), ("JRPG", 0.85), ("CRPG", 0.85),
-            ("Grand Strategy", 0.95), ("4X", 0.9), ("MMORPG", 1.0));
+            ("Arcade", 0.1), ("Short", 0.1), ("Casual", 0.3), ("Linear", 0.3), ("Platformer", 0.3), ("Point & Click", 0.3),
+            ("Puzzle", 0.3), ("Shoot 'Em Up", 0.3), ("Visual Novel", 0.4), ("Sandbox", 0.7), ("Strategy RPG", 0.7),
+            ("Tactical RPG", 0.7), ("RPG", 0.75), ("Open World", 0.8), ("CRPG", 0.85), ("JRPG", 0.85), ("4X", 0.9),
+            ("Grand Strategy", 0.95), ("MMORPG", 1.0));
 
         /// <summary>
         /// How much a tag says about a game, whatever the scale. Core descriptors of how a game plays count for more
@@ -257,6 +297,15 @@ public static class TraitPolicy
             ["FPS"] = 0.8,
             ["Shooter"] = 0.8,
         }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+
+        public static FrozenDictionary<string, double> For(Trait trait) => trait switch
+        {
+            Trait.Thinking => Thinking,
+            Trait.Session => Session,
+            Trait.Intensity => Intensity,
+            Trait.Commitment => Commitment,
+            _ => throw new ArgumentOutOfRangeException(nameof(trait), trait, "Tags have no meaning on this scale."),
+        };
 
         public static double Importance(string tag) => Weights.GetValueOrDefault(tag, 1.0);
 

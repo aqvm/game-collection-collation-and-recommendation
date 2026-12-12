@@ -5,6 +5,7 @@ using GameLibrary.Application.Import;
 using GameLibrary.Application.Library;
 using GameLibrary.Application.Ports;
 using GameLibrary.Application.Recommendations;
+using GameLibrary.Application.Tags;
 using GameLibrary.Domain;
 using GameLibrary.Infrastructure.Persistence;
 
@@ -24,6 +25,7 @@ internal sealed class TestLibrary : IAsyncDisposable
         Identity = new IdentityService(Store, State);
         Import = new ManualImportService(Store, State);
         Recommendations = new RecommendationService(Store, State, clock);
+        Tags = new TagMeaningService(Store, State, clock);
         Activity = new ActivityCenter(clock, new NullLogger());
     }
 
@@ -44,6 +46,8 @@ internal sealed class TestLibrary : IAsyncDisposable
     public ManualImportService Import { get; }
 
     public RecommendationService Recommendations { get; }
+
+    public TagMeaningService Tags { get; }
 
     public ActivityCenter Activity { get; }
 

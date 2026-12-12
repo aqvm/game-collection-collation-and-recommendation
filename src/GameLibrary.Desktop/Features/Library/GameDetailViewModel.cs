@@ -172,7 +172,7 @@ internal sealed partial class GameDetailViewModel
     private static string DescribeResearch(LibraryEntry entry, DateTimeOffset now)
     {
         if (entry.Evidence.Count > 0)
-            return "Placed from what these sources say, weighed against what you play most. Correct any scale that feels wrong; research never overwrites a correction.";
+            return "Placed from what these sources say, weighed against what you play most. Correct any scale that feels wrong, or open a tag to change what it means for every game. Research never overwrites either.";
         if (entry.Research.Count == 0)
             return "Not researched yet, so these are neutral guesses. Research runs in the background after each launch.";
         var last = entry.Research.Max(attempt => attempt.AttemptedAt);

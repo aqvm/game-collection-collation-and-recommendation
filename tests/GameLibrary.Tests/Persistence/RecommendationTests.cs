@@ -31,7 +31,7 @@ public sealed class RecommendationTests
         await using (var connection = new SqliteConnection($"Data Source={path};Pooling=False"))
         {
             await connection.OpenAsync();
-            await connection.ExecuteAsync("DROP TABLE recommendation; DROP TABLE never_recommend; PRAGMA user_version = 9;");
+            await connection.ExecuteAsync("DROP TABLE recommendation; DROP TABLE never_recommend; DROP TABLE tag_meaning; PRAGMA user_version = 9;");
         }
 
         var (_, report) = await Database.OpenAsync(path);
