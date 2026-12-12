@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Game Library manual ownership import",
+  "type": "object",
+  "required": ["version", "games"],
+  "properties": {
+    "version": { "const": 1 },
+    "games": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["title", "platform", "ownership", "state", "excluded"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "platform": { "type": "string", "minLength": 1 },
+          "productId": { "type": ["string", "null"] },
+          "ownership": { "enum": ["Owned", "Borrowed", "Subscription", "Free", "Unknown"] },
+          "playtimeMinutes": { "type": ["integer", "null"], "minimum": 0 },
+          "playtimeProvenance": { "type": ["string", "null"] },
+          "state": { "enum": ["Unknown", "Unplayed", "Playing", "Paused", "Done", "Abandoned", "Endless", "Playtest"] },
+          "excluded": { "type": "boolean" },
+          "note": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

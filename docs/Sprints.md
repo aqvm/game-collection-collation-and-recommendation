@@ -11,7 +11,7 @@ Sprints are ordered capability increments, not calendar boxes. Each ends in work
 - [x] Pin current .NET LTS and dependencies; enable nullable types, analyzers, deterministic builds, formatting, and warnings policy.
 - [x] Create Domain/Application/Infrastructure/Desktop/test project boundaries.
 - [x] Render a small Uno C# Markup library shell from fake data; check keyboard/focus, virtualization approach, startup/package size, testability, and OS integration.
-- [x] Confirm or replace Uno using ADR-003 exit criteria—no parallel production prototypes.
+- [x] Confirm or replace Uno using ADR-003 exit criteria—no parallel production prototypes. (Later replaced by Avalonia in the Sprint 2 rewrite; see ADR-006.)
 - [x] Establish SQLite migration/recovery test and OS credential-vault abstraction.
 - [x] Add structured redacted logging, background job state model, and activity-panel skeleton.
 - [x] Write Steam capability/authorization report with sanitized fixtures.
@@ -40,16 +40,20 @@ Sprints are ordered capability increments, not calendar boxes. Each ends in work
 
 **Outcome:** The library remains correct when automation is incomplete and begins helping the user choose intentionally.
 
-- [ ] Implement versioned JSON import with schema, preview, validation, and transactional errors.
-- [ ] Implement UI-driven one-off manual game/copy entry.
-- [ ] Add confidence-based identity matching and merge/split review workflow.
-- [ ] Add edition/remaster/inferior/supersedes relationships.
-- [ ] Add explicit lifecycle states and conservative activity-derived suggestions.
-- [ ] Put every active game in a context-agnostic calculated backlog.
-- [ ] Support removal, restoration, manual priority, and reordering without losing calculated rank.
-- [ ] Add basic cover-art cache and responsive placeholders.
+- [x] Implement versioned JSON import with schema, preview, validation, and transactional errors.
+- [x] Implement UI-driven one-off manual game/copy entry.
+- [x] Add confidence-based identity matching and merge/split review workflow.
+- [x] Add edition/remaster/inferior/supersedes relationships.
+- [x] Add explicit lifecycle states and conservative activity-derived suggestions.
+- [x] Put every active game in a context-agnostic calculated backlog (ADR-007; explained score, `BacklogPolicy` v1).
+- [x] Support removal, restoration, manual priority, and reordering without losing calculated rank.
+- [x] Add basic cover-art cache and responsive placeholders.
 
 **Demo:** Import mixed manual data, resolve an ambiguous identity, relate a remaster, and curate a backlog without corrupting platform facts.
+
+**Reassessment (2026-09-08):** Implementation and regression coverage have progressed, but this sprint has not passed its desktop acceptance demo. See [the earlier assessment](research/sprint-2-reassessment.md).
+
+**Rewrite (2026-12-11):** The app was rewritten on Avalonia, with a new domain model (lifecycle provenance, a derived and explained backlog, reversible identity decisions). The demo journeys (import with preview, merge and undo, relate a remaster, pin, reorder, remove and restore) now run as automated headless UI tests. A live Steam account demo remains for the person to run. See [the rewrite assessment](research/sprint-2-rewrite.md).
 
 ## Sprint 3 — Metadata that knows the games
 

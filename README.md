@@ -1,15 +1,43 @@
 # Game Library
 
-Local-first game-library desktop application. Sprint 0 establishes the Uno C# Markup shell, local persistence seams, safe logging, connector evidence, and CI.
+A local-first desktop app that gathers every game you own into one trustworthy library and, in time, recommends **one game to play tonight, with an explanation**. Everything lives on your computer: a SQLite file for the library, and Windows Credential Manager for the Steam key.
 
-## Run and verify
+What works today (Sprint 2):
+
+- **Library:** browse, search and filter every game in a responsive cover grid. Select several at once with Ctrl or Shift for bulk changes. Open a game's details to see its copies, playtime, achievements and status, and why one copy is preferred.
+- **Backlog:** every active game starts here, ranked by a score whose every point is explained. Pin games to put them first in your own order, drag or Alt+↑/↓ to reorder, and remove or restore without losing anything.
+- **Duplicates:** the app suggests copies that look like the same game. You decide whether to merge, keep them separate, or relate them as an edition or remaster. Every decision can be undone.
+- **Connections:** import your full Steam library with your own Web API key. Add games from any other platform by hand, or import them in bulk from JSON with a preview before anything is written.
+- **Calm by design:** startup never contacts Steam. Background work shows what it is doing and can be cancelled. Every change can be undone (Ctrl+Z). Motion follows your Windows setting or your own choice.
+
+Metadata research, the recommendation itself, and library insights belong to later sprints (see [Sprints](docs/Sprints.md)).
+
+## Run
 
 ```powershell
-dotnet build GameLibrary.sln -c Release
-dotnet test GameLibrary.sln -c Release
-dotnet run --project src/GameLibrary.Desktop -f net10.0-desktop
+dotnet run --project src/GameLibrary.Desktop -c Release
 ```
 
-The shell starts from its local cached library and activity state; it does not contact Steam on startup.
+To connect Steam, follow the [Steam API key guide](docs/Steam%20API%20Key%20Guide.md). For other platforms, see the [manual import format](docs/Manual%20Import.md).
 
-To import a complete Steam library, follow the beginner-friendly [Steam API key guide](docs/Steam%20API%20Key%20Guide.md). The key is stored in Windows Credential Manager and is never displayed after saving.
+To explore without touching your own library, open a disposable sandbox seeded with test games. A sandbox keeps the key in memory only and never goes online:
+
+```powershell
+./scripts/Start-UiTest.ps1
+```
+
+## Verify
+
+```powershell
+dotnet format GameLibrary.slnx --verify-no-changes
+dotnet build GameLibrary.slnx -c Release
+dotnet test GameLibrary.slnx -c Release
+```
+
+The desktop tests drive the real UI headlessly and save screenshots of every page to `tests/GameLibrary.Desktop.Tests/bin/<configuration>/net10.0/screenshots` (or to the folder set in `GAMELIBRARY_SCREENSHOTS`). They use invented games only.
+
+## Learn more
+
+- [Project plan](PROJECT-PLAN.md) and [product vision](docs/Product%20Vision.md)
+- [Architecture](docs/Architecture.md) and [data model](docs/Data%20Model.md)
+- [Sprint 2 rewrite assessment](docs/research/sprint-2-rewrite.md)

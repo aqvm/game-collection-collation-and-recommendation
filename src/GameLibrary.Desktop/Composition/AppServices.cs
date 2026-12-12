@@ -1,0 +1,135 @@
+using GameLibrary.Application.Activity;
+using GameLibrary.Application.Artwork;
+using GameLibrary.Application.Curation;
+using GameLibrary.Application.Identity;
+using GameLibrary.Application.Import;
+using GameLibrary.Application.Library;
+using GameLibrary.Application.Ports;
+using GameLibrary.Application.Steam;
+using GameLibrary.Infrastructure;
+using GameLibrary.Infrastructure.Artwork;
+using GameLibrary.Infrastructure.Logging;
+using GameLibrary.Infrastructure.Persistence;
+using GameLibrary.Integrations.Steam;
+
+namespace GameLibrary.Desktop.Composition;
+
+/// <summary>Seams the composition root leaves open, so tests and the sandbox can stand in for the outside world.</summary>
+internal sealed record AppOptions
+{
+    public TimeProvider Time { get; init; } = TimeProvider.System;
+
+    /// <summary>Replaces the real Steam Web API, for example with a fake in UI tests.</summary>
+    public ISteamApiFactory? Steam { get; init; }
+
+    /// <summary>Replaces the network stack used for Steam and cover art.</summary>
+    public HttpMessageHandler? Network { get; init; }
+
+    /// <summary>Whether missing cover art is fetched in the background once the window is interactive.</summary>
+    public bool FetchArtworkInBackground { get; init; } = true;
+}
+
+/// <summary>
+/// The composition root: the one place that knows every concrete type. Opening the library migrates the
+/// database if needed (with a backup) and loads it; it never contacts Steam.
+/// </summary>
+internal sealed class AppServices : IAsyncDisposable
+{
+    private readonly HttpClient _http;
+
+    private AppServices(LibraryProfile profile, AppOptions options, Database database, MigrationReport migration)
+    {
+        Profile = profile;
+        Options = options;
+        Migration = migration;
+        Time = options.Time;
+
+        _http = options.Network is null ? new HttpClient() : new HttpClient(options.Network, disposeHandler: false);
+        _http.Timeout = TimeSpan.FromSeconds(30);
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("GameLibrary/0.2 (+local desktop app)");
+
+        Log = new RedactedFileLogger(profile.LogDirectory);
+        Store = new SqliteLibraryStore(database, Time);
+        Library = new LibraryState(Store, Time);
+        Activity = new ActivityCenter(Time, Log);
+        Curation = new CurationService(Store, Library, Time);
+        Identity = new IdentityService(Store, Library);
+        Import = new ManualImportService(Store, Library);
+        Settings = Store;
+        Vault = profile.CreateVault();
+        Steam = new SteamService(options.Steam ?? new SteamWebApiFactory(_http, Time), Vault, Store, Store, Curation, Library, Activity, Time);
+        Artwork = new ArtworkService(new ArtworkCache(profile.ArtworkDirectory, _http), [new SteamArtworkSource()], Store, Library, Activity, Time);
+    }
+
+    public LibraryProfile Profile { get; }
+
+    public AppOptions Options { get; }
+
+    public MigrationReport Migration { get; }
+
+    public TimeProvider Time { get; }
+
+    public IStructuredLogger Log { get; }
+
+    public SqliteLibraryStore Store { get; }
+
+    public LibraryState Library { get; }
+
+    public ActivityCenter Activity { get; }
+
+    public CurationService Curation { get; }
+
+    public IdentityService Identity { get; }
+
+    public ManualImportService Import { get; }
+
+    public ISettingsStore Settings { get; }
+
+    public ISecretVault Vault { get; }
+
+    public SteamService Steam { get; }
+
+    public ArtworkService Artwork { get; }
+
+    public static async Task<AppServices> OpenAsync(LibraryProfile profile, AppOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        options ??= new AppOptions();
+        System.IO.Directory.CreateDirectory(profile.Directory);
+
+        // SQLite does its work synchronously, so opening (and any migration) runs on the thread pool. The services
+        // themselves are built back on the caller's thread: they capture its synchronization context to raise events there.
+        var (database, migration) = await Task.Run(() => Database.OpenAsync(profile.DatabasePath, cancellationToken), cancellationToken);
+        var services = new AppServices(profile, options, database, migration);
+        await Task.Run(() => services.Library.RefreshAsync(cancellationToken), cancellationToken);
+        if (profile.IsSandbox) await Task.Run(() => services.SeedSandboxAsync(cancellationToken), cancellationToken);
+        services.Log.Write("app.opened", new Dictionary<string, object?>
+        {
+            ["fromVersion"] = migration.FromVersion,
+            ["toVersion"] = migration.ToVersion,
+            ["count"] = services.Library.Current.Entries.Count,
+        });
+        return services;
+    }
+
+    /// <summary>
+    /// A sandbox can be prepared for exploratory testing by placing a manual-import file named seed.json in it.
+    /// It is imported once, into an empty library, then renamed so it is never applied twice.
+    /// </summary>
+    private async Task SeedSandboxAsync(CancellationToken cancellationToken)
+    {
+        var seed = System.IO.Path.Combine(Profile.Directory, "seed.json");
+        if (!File.Exists(seed) || Library.Current.Entries.Count > 0) return;
+        var preview = await Import.PreviewAsync(await File.ReadAllTextAsync(seed, cancellationToken), cancellationToken);
+        if (!preview.CanCommit) throw new InvalidOperationException("The sandbox seed file could not be imported: " + string.Join(" ", preview.Problems.Select(problem => problem.Message)));
+        await Import.CommitAsync(preview, cancellationToken);
+        File.Move(seed, System.IO.Path.Combine(Profile.Directory, "seed.imported.json"), overwrite: true);
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        Library.Dispose();
+        _http.Dispose();
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        return ValueTask.CompletedTask;
+    }
+}

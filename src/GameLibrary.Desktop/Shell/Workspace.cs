@@ -1,0 +1,173 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GameLibrary.Application.Curation;
+using GameLibrary.Application.Library;
+using GameLibrary.Desktop.Composition;
+using GameLibrary.Domain;
+
+namespace GameLibrary.Desktop.Shell;
+
+/// <summary>The pages a person can visit, in sidebar order.</summary>
+internal enum Destination { Library, Backlog, Duplicates, Connections, Settings }
+
+/// <summary>
+/// What every page shares: the services, the current library view, notifications, dialogs, navigation,
+/// and the undo history. Pages never talk to each other directly; they talk to the workspace.
+/// </summary>
+internal sealed class Workspace
+{
+    private const int UndoDepth = 25;
+    private readonly List<(Change Change, ToastViewModel? Toast)> _undo = [];
+
+    public Workspace(AppServices services, Notifications notifications, DialogHost dialogs)
+    {
+        Services = services;
+        Notifications = notifications;
+        Dialogs = dialogs;
+        View = services.Library.Current;
+        services.Library.Changed += view =>
+        {
+            View = view;
+            ViewChanged?.Invoke(view);
+        };
+    }
+
+    public AppServices Services { get; }
+
+    public LibraryView View { get; private set; }
+
+    public DateTimeOffset Now => Services.Time.GetUtcNow();
+
+    public Notifications Notifications { get; }
+
+    public DialogHost Dialogs { get; }
+
+    public event Action<LibraryView>? ViewChanged;
+
+    public event Action<Destination, GameId?>? NavigationRequested;
+
+    public bool CanUndo => _undo.Count > 0;
+
+    public void Navigate(Destination page, GameId? game = null) => NavigationRequested?.Invoke(page, game);
+
+    /// <summary>
+    /// Runs a change off the interface thread, then confirms it with a notification that can undo it.
+    /// Failures become notifications rather than exceptions: nothing a person does should crash the app.
+    /// </summary>
+    public async Task RunAsync(Func<CancellationToken, Task<Change>> action)
+    {
+        try
+        {
+            var change = await Task.Run(() => action(CancellationToken.None));
+            Remember(change);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Notifications.Show(Friendly(exception), ToastKind.Error);
+        }
+    }
+
+    /// <summary>Runs work that has no undo, reporting failure as a notification.</summary>
+    public async Task<bool> TryAsync(Func<Task> action, string? success = null)
+    {
+        try
+        {
+            await action();
+            if (success is not null)
+                Notifications.Show(success, ToastKind.Success);
+            return true;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Notifications.Show(Friendly(exception), ToastKind.Error);
+            return false;
+        }
+    }
+
+    /// <summary>Undoes the most recent change that has not been undone yet.</summary>
+    public Task UndoLatestAsync() => _undo.Count == 0 ? Task.CompletedTask : UndoAsync(_undo[^1].Change);
+
+    private void Remember(Change change)
+    {
+        if (change.Undo is null)
+        {
+            Notifications.Show(change.Description, ToastKind.Success);
+            return;
+        }
+
+        var toast = Notifications.Show(change.Description, ToastKind.Success, () => UndoAsync(change));
+        _undo.Add((change, toast));
+        if (_undo.Count > UndoDepth)
+            _undo.RemoveAt(0);
+    }
+
+    private async Task UndoAsync(Change change)
+    {
+        var index = _undo.FindIndex(entry => ReferenceEquals(entry.Change, change));
+        if (index < 0)
+            return;
+        var toast = _undo[index].Toast;
+        _undo.RemoveAt(index);
+        if (toast is not null)
+            Notifications.Dismiss(toast);
+        if (await TryAsync(() => Task.Run(() => change.Undo!(CancellationToken.None))))
+            Notifications.Show($"Undone: {Lowercase(change.Description)}", ToastKind.Info);
+    }
+
+    private static string Lowercase(string text) => text.Length > 1 && char.IsUpper(text[0]) && !char.IsUpper(text[1]) ? char.ToLowerInvariant(text[0]) + text[1..] : text;
+
+    public static string Friendly(Exception exception) => exception switch
+    {
+        HttpRequestException => "The connection failed. Check your internet connection and try again.",
+        TaskCanceledException => "The request took too long and was stopped.",
+        _ => exception.Message,
+    };
+}
+
+internal enum ToastKind { Info, Success, Error }
+
+internal sealed partial class ToastViewModel(string message, ToastKind kind, Func<Task>? undo, Action<ToastViewModel> dismiss) : ObservableObject
+{
+    public string Message { get; } = message;
+
+    public ToastKind Kind { get; } = kind;
+
+    public bool CanUndo => undo is not null;
+
+    [RelayCommand]
+    private Task Undo() => undo?.Invoke() ?? Task.CompletedTask;
+
+    [RelayCommand]
+    private void Dismiss() => dismiss(this);
+}
+
+/// <summary>Short-lived notifications. A few at most are shown; each leaves on its own.</summary>
+internal sealed class Notifications
+{
+    private const int Visible = 3;
+
+    public ObservableCollection<ToastViewModel> Items { get; } = [];
+
+    /// <summary>How long toasts stay; tests set this to zero to keep them until dismissed.</summary>
+    public TimeSpan Lifetime { get; set; } = TimeSpan.FromSeconds(7);
+
+    public ToastViewModel Show(string message, ToastKind kind = ToastKind.Info, Func<Task>? undo = null)
+    {
+        var toast = new ToastViewModel(message, kind, undo, Dismiss);
+        Items.Add(toast);
+        while (Items.Count > Visible)
+            Items.RemoveAt(0);
+        if (Lifetime > TimeSpan.Zero)
+            _ = ExpireAsync(toast, kind == ToastKind.Error ? Lifetime * 1.6 : Lifetime);
+        return toast;
+    }
+
+    public void Dismiss(ToastViewModel toast) => Items.Remove(toast);
+
+    private async Task ExpireAsync(ToastViewModel toast, TimeSpan after)
+    {
+        await Task.Delay(after);
+        Dismiss(toast);
+    }
+}

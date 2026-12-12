@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "games": [
+    { "title": "Amber Atlas", "platform": "Test Store A", "productId": "amber-a", "ownership": "Owned", "state": "Unplayed", "excluded": false, "note": "First duplicate copy for merge and split review." },
+    { "title": "Amber Atlas", "platform": "Test Store B", "productId": "amber-b", "ownership": "Owned", "state": "Unplayed", "excluded": false, "note": "Second duplicate copy. Preserve this note after splitting." },
+    { "title": "Boreal Echo", "platform": "Test Store A", "productId": "boreal", "ownership": "Owned", "state": "Unplayed", "excluded": false },
+    { "title": "Copper Harbor", "platform": "Test Store A", "productId": "copper", "ownership": "Owned", "state": "Playing", "excluded": false, "playtimeMinutes": 125, "playtimeProvenance": "Synthetic UI fixture" },
+    { "title": "Distant Orchard — The Extremely Long Definitive Collector Edition with an Additional Chapter", "platform": "Test Store A", "productId": "distant", "ownership": "Owned", "state": "Paused", "excluded": false },
+    { "title": "Ember Archive", "platform": "Test Store A", "productId": "ember", "ownership": "Owned", "state": "Done", "excluded": true },
+    { "title": "Fable Playtest", "platform": "Test Store B", "productId": "fable", "ownership": "Free", "state": "Unknown", "excluded": false }
+  ]
+}
