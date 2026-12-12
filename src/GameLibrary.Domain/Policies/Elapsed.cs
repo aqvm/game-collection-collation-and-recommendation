@@ -8,8 +8,8 @@ public static class Elapsed
     {
         < 2 => "a day",
         < 45 => $"{(int)elapsed.TotalDays} days",
-        < 548 => Count((int)Math.Round(elapsed.TotalDays / 30.44), "month"),
-        _ => Count((int)Math.Round(elapsed.TotalDays / 365.25), "year"),
+        < 548 when Math.Round(elapsed.TotalDays / 30.44) < 12 => Count((int)Math.Round(elapsed.TotalDays / 30.44), "month"),
+        _ => Count(Math.Max(1, (int)Math.Round(elapsed.TotalDays / 365.25)), "year"),
     };
 
     private static string Count(int count, string unit) => count == 1 ? $"a {unit}" : $"{count} {unit}s";
