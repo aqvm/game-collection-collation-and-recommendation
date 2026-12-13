@@ -73,6 +73,8 @@ internal static class Icons
 
     public static readonly Geometry Trophy = Geometry.Parse("M7 3h10v2h4v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 15v3h3v2H8v-2h3v-3a5 5 0 0 1-3.7-3H7a4 4 0 0 1-4-4V5h4z M5 7v1a2 2 0 0 0 2 2V7z M17 7v3a2 2 0 0 0 2-2V7z");
 
+    public static readonly Geometry Shuffle = Geometry.Parse("M10.6 9.2L5.4 4 4 5.4l5.2 5.2z M14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4z M14.8 13.4l-1.4 1.4 3.1 3.1-2 2.1H20v-5.5l-2 2z");
+
     public static readonly Geometry Activity = Geometry.Parse("M3 12h4l3-8 4 16 3-8h4v2h-2.6L14 22 10 6l-1.6 6.6L7.6 14H3z");
 
     /// <summary>A sized, coloured icon control.</summary>

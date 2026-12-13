@@ -7,6 +7,7 @@ using Avalonia.Media;
 using GameLibrary.Desktop.Design;
 using GameLibrary.Desktop.Features.Library;
 using GameLibrary.Desktop.Markup;
+using GameLibrary.Desktop.Tactile;
 using GameLibrary.Domain;
 
 namespace GameLibrary.Desktop.Features;
@@ -24,6 +25,10 @@ internal static class Parts
     public static StackPanel State(LifecycleState state, string? text = null, string textClass = "caption") => Ui.Row(Space.S - 2,
         Ui.Dot(Palette.For(state)),
         Ui.Text(text ?? Presentation.Name(state), textClass));
+
+    /// <summary>Underlined text for a "link" button, so it can be seen to be pressable before it is pointed at.</summary>
+    public static TextBlock LinkText(string text) => Ui.Text(text)
+        .Also(block => block.TextDecorations = [new TextDecoration { Location = TextDecorationLocation.Underline, Stroke = Palette.Brush(Palette.TextFaint) }]);
 
     /// <summary>An uppercase section label.</summary>
     public static TextBlock Overline(string text) => Ui.Text(text.ToUpperInvariant(), "overline");
@@ -49,7 +54,7 @@ internal static class Parts
             Content = Ui.Row(Space.S - 2, Ui.Dot(Palette.For(option.State), 7), Ui.Text(option.Name)),
             IsChecked = option.IsCurrent,
             Command = option.Choose,
-        }.Styled("chip").Tip(option.Meaning).Labelled($"Mark as {option.Name}")),
+        }.Styled("chip").Tip(option.Meaning).Labelled($"Mark as {option.Name}").Sparkling(Palette.For(option.State))),
     }.Bound(ItemsControl.ItemsSourceProperty, Bindings.Of(options));
 
     /// <summary>A score explanation: reason on the left, signed points on the right.</summary>

@@ -73,12 +73,17 @@ public sealed class TagsTests
     {
         await using var session = await UiSession.OpenAsync();
         await session.GoAsync(Destination.Tonight);
+        session.Shell.Tonight!.CommitCommand.Execute(null);
+        session.Shell.Tonight.Arrive();
+        await session.SettleAsync();
+        var shown = session.Shell.Tonight.Pick!.Title;
 
         await PressAsync(session, session.All<Button>().First(button => AutomationProperties.GetName(button) == "Tagged Survival"));
         Assert.Equal("Survival", session.Find<TextBlock>("TagName").Text);
 
         await PressAsync(session, session.Find<Button>("TagsBack"));
         Assert.Same(session.Shell.Tonight, session.Shell.CurrentPage);
+        Assert.Equal(shown, session.Find<TextBlock>("TonightTitle").Text);
 
         await session.GoAsync(Destination.Tags);
         Assert.False(session.Shell.Tags!.HasBack);

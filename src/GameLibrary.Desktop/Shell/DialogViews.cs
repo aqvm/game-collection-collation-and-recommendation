@@ -9,6 +9,7 @@ using GameLibrary.Desktop.Design;
 using GameLibrary.Desktop.Features;
 using GameLibrary.Desktop.Features.Connections;
 using GameLibrary.Desktop.Markup;
+using GameLibrary.Desktop.Tactile;
 
 namespace GameLibrary.Desktop.Shell;
 
@@ -45,6 +46,24 @@ internal sealed class DialogLayer : View<DialogHost>
         }.Named("Dialog");
 
         Content = new Panel { Children = { scrim, card } };
+        var transform = new Avalonia.Media.ScaleTransform();
+        card.RenderTransform = transform;
+        var spring = new Spring(Feel.Playful, 1);
+        var driver = new SpringDriver(this, () =>
+        {
+            (transform.ScaleX, transform.ScaleY) = (0.8 + 0.2 * spring.Value, 0.8 + 0.2 * spring.Value);
+            (card.Opacity, scrim.Opacity) = (Math.Clamp(spring.Value * 2.5, 0, 1), Math.Clamp(spring.Value * 1.5, 0, 1));
+        }, spring);
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property != IsVisibleProperty || !IsVisible)
+                return;
+            spring.Jump(Motion.IsEnabled ? 0 : 1);
+            spring.Target = 1;
+            if (Motion.IsEnabled)
+                (card.Opacity, scrim.Opacity) = (0, 0);
+            driver.Wake();
+        };
         this.Bound(IsVisibleProperty, B(host => host.Current, current => current is not null));
         KeyDown += (_, e) =>
         {

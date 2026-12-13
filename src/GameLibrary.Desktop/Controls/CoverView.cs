@@ -37,6 +37,22 @@ internal sealed class AspectBox : Decorator
     }
 }
 
+/// <summary>What a cover looks like at this moment, to be drawn somewhere else.</summary>
+internal sealed record CoverPicture(IImage? Image, IBrush? Background)
+{
+    public void Draw(DrawingContext context, Rect area)
+    {
+        if (Background is not null)
+            context.DrawRectangle(Background, null, area);
+        if (Image is not { Size: { Width: > 0, Height: > 0 } size } image)
+            return;
+        // Fills the area and crops what does not fit, as the cover itself does.
+        var scale = Math.Max(area.Width / size.Width, area.Height / size.Height);
+        var shown = new Size(area.Width / scale, area.Height / scale);
+        context.DrawImage(image, new Rect(new Point((size.Width - shown.Width) / 2, (size.Height - shown.Height) / 2), shown), area);
+    }
+}
+
 /// <summary>
 /// A game's cover. Until (or unless) the image is available it shows the title's initials over a gradient
 /// tinted by the cover's colour, so a missing cover still looks deliberate. The image fades in when ready.
@@ -103,6 +119,8 @@ internal sealed class CoverView : Border
         get => GetValue(MonogramSizeProperty);
         set => SetValue(MonogramSizeProperty, value);
     }
+
+    public CoverPicture Picture => new(_image.Source, Background);
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

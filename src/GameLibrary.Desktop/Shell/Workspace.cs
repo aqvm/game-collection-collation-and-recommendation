@@ -54,23 +54,46 @@ internal sealed class Workspace
 
     public void Navigate(Destination page, GameId? game = null) => NavigationRequested?.Invoke(page, game);
 
+    /// <summary>Raised when the person has just finished one or more games: not for changes that undo or repeat it.</summary>
+    public event Action<IReadOnlyList<GameId>>? Finished;
+
     public void OpenTag(string tag) => TagRequested?.Invoke(tag);
 
     /// <summary>
     /// Runs a change off the interface thread, then confirms it with a notification that can undo it.
     /// Failures become notifications rather than exceptions: nothing a person does should crash the app.
     /// </summary>
-    public async Task RunAsync(Func<CancellationToken, Task<Change>> action)
+    public Task RunAsync(Func<CancellationToken, Task<Change>> action) => TryRunAsync(action);
+
+    /// <summary>As <see cref="RunAsync"/>, and says whether the change was made.</summary>
+    public async Task<bool> TryRunAsync(Func<CancellationToken, Task<Change>> action)
     {
         try
         {
             var change = await Task.Run(() => action(CancellationToken.None));
             Remember(change);
+            return true;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             Notifications.Show(Friendly(exception), ToastKind.Error);
+            return false;
         }
+    }
+
+    /// <summary>Sets a lifecycle state, and marks the moment when that finishes a game.</summary>
+    public Task MarkAsync(IReadOnlyCollection<GameId> games, LifecycleState state)
+        => FinishingAsync(games, state, token => Services.Curation.SetLifecycleAsync(games, state, token));
+
+    /// <summary>Accepts the app's suggested state for a game, which may also finish it.</summary>
+    public Task AcceptSuggestionAsync(GameId game)
+        => FinishingAsync([game], View.Find(game)?.Suggestion?.State, token => Services.Curation.AcceptSuggestionAsync(game, token));
+
+    private async Task FinishingAsync(IReadOnlyCollection<GameId> games, LifecycleState? state, Func<CancellationToken, Task<Change>> action)
+    {
+        GameId[] finishing = state == LifecycleState.Done ? [.. games.Where(id => View.Find(id) is { Game.State: not LifecycleState.Done })] : [];
+        if (await TryRunAsync(action) && finishing.Length > 0)
+            Finished?.Invoke(finishing);
     }
 
     /// <summary>Runs work that has no undo, reporting failure as a notification.</summary>

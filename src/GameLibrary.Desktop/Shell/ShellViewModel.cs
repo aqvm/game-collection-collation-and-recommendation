@@ -192,7 +192,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         if (page == Destination.Backlog && game is { } highlighted)
             Backlog!.Highlight(highlighted);
         if (page == Destination.Tonight)
-            Tonight!.Refresh();
+            Tonight!.Enter();
         if (page == Destination.Tags)
             Tags.Enter();
         if (page == Destination.Settings)

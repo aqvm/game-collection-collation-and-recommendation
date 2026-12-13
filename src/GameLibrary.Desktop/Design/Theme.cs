@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -113,17 +115,23 @@ internal static class Theme
                     new Setter(TemplatedControl.PaddingProperty, Space.Pad(14, 7)),
                     new Setter(TemplatedControl.FontWeightProperty, FontWeight.Medium),
                     new Setter(InputElement.CursorProperty, new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand)),
+                    new Setter(TemplatedControl.TemplateProperty, new FuncControlTemplate<Button>((_, names) => Pressable(names))),
                 },
             },
             new Style(x => x.OfType<ToggleButton>())
             {
                 Setters =
                 {
+                    new Setter(TemplatedControl.TemplateProperty, new FuncControlTemplate<ToggleButton>((_, names) => Pressable(names))),
                     new Setter(TemplatedControl.CornerRadiusProperty, Radius.Small),
                     new Setter(InputElement.CursorProperty, new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand)),
                 },
             },
         };
+
+        // Touch moves what is drawn. Fluent's own pressed shrink would move the place to press with it.
+        styles.Add(Unmoved(x => x.OfType<Button>().Class(":pressed")));
+        styles.Add(Unmoved(x => x.OfType<ToggleButton>().Class(":pressed")));
 
         AddButtonClass(styles, "primary", Palette.Accent, Palette.AccentHover, Palette.AccentPressed, Palette.AccentText);
         AddButtonClass(styles, "subtle", Palette.Raised, Palette.Overlay, Palette.Surface, Palette.Text);
@@ -201,6 +209,32 @@ internal static class Theme
         styles.Add(Presenter(x => x.OfType<ToggleButton>().Class("nav").Class(":checked").Class(":pointerover"), Palette.Overlay, Palette.Text, Colors.Transparent));
         styles.Add(Presenter(x => x.OfType<ToggleButton>().Class("nav").Class(":pressed"), Palette.Surface, Palette.Text, Colors.Transparent));
         return styles;
+    }
+
+    private static Style Unmoved(Func<Selector?, Selector> pressed) => new(pressed) { Setters = { new Setter(Visual.RenderTransformProperty, null) } };
+
+    /// <summary>
+    /// Fluent's button with a clear backing behind what is drawn. The backing keeps the button's full size under the
+    /// pointer while the drawing dips, so a press near the edge still counts.
+    /// </summary>
+    private static Panel Pressable(INameScope names)
+    {
+        var presenter = new ContentPresenter { Name = "PART_ContentPresenter", RecognizesAccessKey = true };
+        foreach (var (part, owner) in new (AvaloniaProperty Part, AvaloniaProperty Owner)[]
+        {
+            (ContentPresenter.BackgroundProperty, TemplatedControl.BackgroundProperty),
+            (ContentPresenter.BorderBrushProperty, TemplatedControl.BorderBrushProperty),
+            (ContentPresenter.BorderThicknessProperty, TemplatedControl.BorderThicknessProperty),
+            (ContentPresenter.CornerRadiusProperty, TemplatedControl.CornerRadiusProperty),
+            (ContentPresenter.PaddingProperty, TemplatedControl.PaddingProperty),
+            (ContentPresenter.ContentProperty, ContentControl.ContentProperty),
+            (ContentPresenter.ContentTemplateProperty, ContentControl.ContentTemplateProperty),
+            (ContentPresenter.HorizontalContentAlignmentProperty, ContentControl.HorizontalContentAlignmentProperty),
+            (ContentPresenter.VerticalContentAlignmentProperty, ContentControl.VerticalContentAlignmentProperty),
+        })
+            presenter.Bind(part, new TemplateBinding(owner));
+        names.Register(presenter.Name, presenter);
+        return new Panel { Background = Brushes.Transparent, Children = { presenter } };
     }
 
     private static void AddButtonClass(Styles styles, string name, Color rest, Color hover, Color pressed, Color foreground, Color? hoverForeground = null)

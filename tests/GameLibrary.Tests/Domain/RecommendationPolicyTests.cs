@@ -56,6 +56,19 @@ public sealed class RecommendationPolicyTests
     }
 
     [Fact]
+    public void Any_game_can_be_explained_and_the_winner_gets_the_same_score_either_way()
+    {
+        var games = IntensityLibrary();
+        var request = Want((Trait.Intensity, 0));
+        var chosen = Recommend(games, request).Chosen!;
+
+        var winner = RecommendationPolicy.Explain(chosen.GameId, games, request, NoFeedback, Now)!;
+        Assert.Equal(chosen.Contributions, winner.Contributions);
+        Assert.True(RecommendationPolicy.Explain(games[^1].Game.Id, games, request, NoFeedback, Now)!.Total < chosen.Total);
+        Assert.Null(RecommendationPolicy.Explain(GameId.New(), games, request, NoFeedback, Now));
+    }
+
+    [Fact]
     public void The_order_games_are_listed_in_never_changes_the_answer()
     {
         var tied = new[] { Game("A"), Game("B"), Game("C") };

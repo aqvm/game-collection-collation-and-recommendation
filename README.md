@@ -2,10 +2,10 @@
 
 A local-first desktop app that gathers every game you own into one trustworthy library and recommends **one game to play tonight, with an explanation**. Everything lives on your computer: a SQLite file for the library, and Windows Credential Manager for the Steam key.
 
-What works today (Sprint 4):
+What works today (Sprint 5 in progress):
 
-- **Tonight:** one game to play, with the reasons. Move any of six sliders to match your mood, turn the game down to see another, or correct how the app thinks a game plays.
-- **Library:** browse, search and filter every game in a responsive cover grid. Select several at once with Ctrl or Shift for bulk changes. Open a game's details to see its copies, playtime, achievements and status, and why one copy is preferred.
+- **Tonight:** set your mood with any of six sliders, or none, and reveal one game to play, with the reasons. Turn it down to reveal another, or correct how the app thinks a game plays.
+- **Library:** browse, search, filter or shuffle every game in a responsive cover grid, with the mouse or the arrow keys. Select several at once with Ctrl or Shift for bulk changes. Open a game's details to see its copies, playtime, achievements and status, and why one copy is preferred.
 - **Backlog:** every active game starts here, ranked by a score whose every point is explained. Pin games to put them first in your own order, drag or Alt+↑/↓ to reorder, and remove or restore without losing anything.
 - **Duplicates:** the app suggests copies that look like the same game. You decide whether to merge, keep them separate, or relate them as an edition or remaster. Every decision can be undone.
 - **Connections:** import your full Steam library with your own Web API key. Add games from any other platform by hand, or import them in bulk from JSON with a preview before anything is written.

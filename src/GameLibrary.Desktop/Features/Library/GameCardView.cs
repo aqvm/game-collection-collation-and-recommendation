@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Transformation;
 using GameLibrary.Desktop.Controls;
 using GameLibrary.Desktop.Design;
 using GameLibrary.Desktop.Markup;
@@ -16,10 +15,12 @@ namespace GameLibrary.Desktop.Features.Library;
 /// </summary>
 internal sealed class GameCardView : Border
 {
-    private static readonly ITransform Rest = TransformOperations.Parse("translateY(0px)");
-    private static readonly ITransform Lifted = TransformOperations.Parse("translateY(-3px)");
-
     private readonly Border _ring;
+
+    /// <summary>How the card moves, for the grid that deals and shuffles it.</summary>
+    public Tilt Tilt { get; }
+
+    public CoverView Cover { get; }
 
     public GameCardView()
     {
@@ -28,10 +29,10 @@ internal sealed class GameCardView : Border
         CornerRadius = Radius.Large;
         Background = Palette.Brush(Palette.Surface);
         BoxShadow = Shadows.Card;
-        RenderTransform = Rest;
-        this.Animate(() => [Motion.Transform(Motion.Quick), Motion.Shadow(BoxShadowProperty, Motion.Quick)]);
+        this.Animate(() => [Motion.Shadow(BoxShadowProperty, Motion.Quick)]);
+        Tilt = new Tilt(this, Radius.Large);
 
-        var cover = new CoverView { CornerRadius = new CornerRadius(14, 14, 0, 0), MonogramSize = 28 }
+        Cover = new CoverView { CornerRadius = new CornerRadius(14, 14, 0, 0), MonogramSize = 28 }
             .Bound(CoverView.SourceProperty, Bindings.Of((GameCardViewModel card) => card.CoverPath))
             .Bound(CoverView.TitleProperty, Bindings.Of((GameCardViewModel card) => card.Title))
             .Bound(CoverView.AccentProperty, Bindings.Of((GameCardViewModel card) => card.Accent))
@@ -66,8 +67,9 @@ internal sealed class GameCardView : Border
             Children =
             {
                 Ui.Table("*", "Auto,Auto",
-                    new AspectBox { Child = new Panel { Children = { cover, pinned, suggestion } } }.Cell(row: 0),
+                    new AspectBox { Child = new Panel { Children = { Cover, pinned, suggestion } } }.Cell(row: 0),
                     Ui.Column(4, title, facts).Also(stack => stack.Margin = new Thickness(Space.M, 10, Space.M, Space.M)).Cell(row: 1)),
+                Tilt.Light,
                 _ring,
             },
         };
@@ -76,14 +78,14 @@ internal sealed class GameCardView : Border
     protected override void OnPointerEntered(PointerEventArgs e)
     {
         base.OnPointerEntered(e);
-        RenderTransform = Lifted;
+        ZIndex = 1;
         BoxShadow = Shadows.Lifted;
     }
 
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
-        RenderTransform = Rest;
+        ZIndex = 0;
         BoxShadow = Shadows.Card;
     }
 

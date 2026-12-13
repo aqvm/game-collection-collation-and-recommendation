@@ -2,9 +2,9 @@
 
 ## Recommendation promise
 
-The primary surface answers “What should I play tonight?” with exactly one game. Changing a slider recomputes that one answer. The explanation shows why the winner fits, what evidence supports its traits, and how revealed preferences affected it.
+The primary surface answers “What should I play tonight?” with exactly one game. The person sets a mood with the sliders and commits to it; only then is the game revealed. The explanation shows why the winner fits, what evidence supports its traits, and how revealed preferences affected it.
 
-**Planned changes:** the answer will be revealed only after the person commits to a mood, instead of changing as sliders move (Sprint 5). See [the sprint plan](Sprints.md).
+**One commitment, one answer:** nothing about the answer is shown while sliders move, so they cannot be nudged until a game sounds good. Once revealed, only the person replaces the game. A correction or background research updates its reasons, and the page offers to pick again if another game would now win.
 
 **Personal tag meanings:** the default tables say what each tag means on the Thinking, Session, Intensity and Commitment scales. On the Tags page a person can change any of them to one of five steps (strongly or leaning either way, or nothing), for every game at once. A correction to one game beats a personal meaning, which beats the default. Reasons that rest on a personal meaning say so and are always among those shown.
 

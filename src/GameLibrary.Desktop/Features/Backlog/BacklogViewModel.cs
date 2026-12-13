@@ -98,18 +98,19 @@ internal sealed partial class BacklogRowViewModel
     private Task Restore() => _workspace.RunAsync(token => _workspace.Services.Curation.RestoreToBacklogAsync([Id], token));
 
     [RelayCommand]
-    private Task MoveUp() => MoveTo(Position - 1);
+    private Task<bool> MoveUp() => MoveTo(Position - 1);
 
     [RelayCommand]
-    private Task MoveDown() => MoveTo(Position + 1);
+    private Task<bool> MoveDown() => MoveTo(Position + 1);
 
     [RelayCommand]
     private void ShowInLibrary() => _workspace.Navigate(Destination.Library, Id);
 
-    public Task MoveTo(int position)
+    /// <returns>Whether the order changed.</returns>
+    public Task<bool> MoveTo(int position)
         => IsPinned && position >= 1 && position <= PinnedCount && position != Position
-            ? _workspace.RunAsync(token => _workspace.Services.Curation.MovePinnedAsync(Id, position, token))
-            : Task.CompletedTask;
+            ? _workspace.TryRunAsync(token => _workspace.Services.Curation.MovePinnedAsync(Id, position, token))
+            : Task.FromResult(false);
 }
 
 /// <summary>

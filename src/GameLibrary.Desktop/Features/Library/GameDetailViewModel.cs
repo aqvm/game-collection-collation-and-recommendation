@@ -65,7 +65,7 @@ internal sealed partial class GameDetailViewModel
         Added = $"In your library since {game.AddedAt.ToLocalTime():d MMMM yyyy}";
 
         Lifecycle = [.. Presentation.States.Select(state => new LifecycleOption(state, Presentation.Name(state), Presentation.Meaning(state), state == game.State,
-            new AsyncRelayCommand(() => workspace.RunAsync(token => workspace.Services.Curation.SetLifecycleAsync([Id], state, token)))))];
+            new AsyncRelayCommand(() => workspace.MarkAsync([Id], state))))];
 
         if (entry.Suggestion is { } suggestion)
         {
@@ -195,7 +195,7 @@ internal sealed partial class GameDetailViewModel
     }
 
     [RelayCommand]
-    private Task AcceptSuggestion() => _workspace.RunAsync(token => _workspace.Services.Curation.AcceptSuggestionAsync(Id, token));
+    private Task AcceptSuggestion() => _workspace.AcceptSuggestionAsync(Id);
 
     [RelayCommand]
     private Task SendToPurgatory() => _workspace.RunAsync(token => _workspace.Services.Curation.SendToPurgatoryAsync([Id], token));
