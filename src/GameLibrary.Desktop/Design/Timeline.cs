@@ -38,7 +38,7 @@ internal sealed class Timeline(Visual owner)
             if (generation != _generation || !IsPlaying || TopLevel.GetTopLevel(owner) is not { } top)
                 return;
             var elapsed = now - (start ??= now);
-            if (elapsed >= length)
+            if (!Motion.IsEnabled || elapsed >= length)
             {
                 Finish();
                 return;

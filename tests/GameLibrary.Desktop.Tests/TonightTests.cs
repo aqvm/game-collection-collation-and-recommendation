@@ -88,12 +88,14 @@ public sealed class TonightTests : IDisposable
     {
         await using var session = await OpenAsync();
         var page = session.Shell.Tonight!;
+        // Measure both sides of the flip in window coordinates after the navigation slide has ended.
+        var commit = session.Find<Button>("CommitMood");
+        await session.SettleAsync(() => commit.GetVisualAncestors()
+            .All(parent => parent.RenderTransform is not Avalonia.Media.TranslateTransform));
         page.CommitCommand.Execute(null);
         await session.SettleAsync();
         Assert.Equal(TonightStage.Choosing, page.Stage);
         Assert.False(ShowsAnyGame(session));
-        for (var frame = 0; frame < 9; frame++)
-            await session.SettleAsync();
         var card = session.Find<HiddenCard>("HiddenCard");
         var lay = card.Card.Translate((Vector)card.TranslatePoint(default, session.Window)!.Value);
         Assert.Equal(TonightStage.Choosing, page.Stage);
@@ -136,14 +138,20 @@ public sealed class TonightTests : IDisposable
     {
         await using var session = await OpenAsync();
         var page = session.Shell.Tonight!;
-        session.Find<Button>("CommitMood").Focus();
-        session.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-        session.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        var commit = session.Find<Button>("CommitMood");
+        commit.Focus();
+        // Route the repeat and release in the same dispatcher turn. Headless KeyPress drains
+        // render jobs between inputs and can otherwise finish the reveal before the repeat.
+        static void Press(Control target, Key key) => target.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
+        static void Release(Control target, Key key) => target.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = key });
+        Press(commit, Key.Enter);
         Assert.Equal(TonightStage.Choosing, page.Stage);
-        session.Window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Press(session.Window, Key.Enter);
         Assert.Equal(TonightStage.Choosing, page.Stage);
-        session.Window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, null);
-        session.Window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, null);
+        Release(session.Window, Key.Enter);
+        Assert.Equal(TonightStage.Choosing, page.Stage);
+        Press(session.Window, Key.Space);
+        Release(session.Window, Key.Space);
         Assert.Equal(TonightStage.Revealed, page.Stage);
         Assert.False(page.IsAccepted);
 

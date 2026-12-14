@@ -66,10 +66,11 @@ internal sealed class FlightLayer : Control
         (_picture, _from, _to) = (picture, from, to);
         landing.Opacity = 0;
         _finish = () => landing.Opacity = 1;
-        _timeline.Play(Length, elapsed =>
+        var duration = Length * (Motion.Deranged ? 2.35 : Motion.Wild ? 1.35 : 1);
+        _timeline.Play(duration, elapsed =>
         {
             // Off the mark at once, because a click deserves an answer in the next frame, then easing in to land.
-            _progress = 1 - Math.Pow(1 - elapsed / Length, 2.6);
+            _progress = 1 - Math.Pow(1 - elapsed / duration, 2.6);
             InvalidateVisual();
         }, () =>
         {
@@ -93,11 +94,27 @@ internal sealed class FlightLayer : Control
             return;
         var height = Math.Sin(_progress * Math.PI);
         var size = new Size(_from.Width + (_to.Width - _from.Width) * _progress, _from.Height + (_to.Height - _from.Height) * _progress);
-        var centre = _from.Center + (_to.Center - _from.Center) * _progress - new Vector(0, 46 * height);
+        var centre = _from.Center + (_to.Center - _from.Center) * _progress - new Vector(0, 46 * height * Motion.Energy);
+        var roll = Motion.Deranged ? Math.Tau * _progress : 0;
+        if (Motion.Wild)
+        {
+            for (var i = Motion.Deranged ? 9 : 3; i > 0; i--)
+            {
+                var phase = Math.Max(0, _progress - i * 0.028 * height);
+                var trail = _from.Center + (_to.Center - _from.Center) * phase - new Vector(0, 46 * Math.Sin(phase * Math.PI) * Motion.Energy);
+                using var tint = context.PushOpacity(0.28 * height);
+                using var ghost = context.PushTransform(Matrix.CreateRotation(roll - i * 0.09)
+                    * Matrix.CreateTranslation(trail.X, trail.Y));
+                var frame = new Rect(-size.Width / 2, -size.Height / 2, size.Width, size.Height);
+                context.DrawRectangle(Palette.Brush(HsvColor.ToRgb(i * 36, 0.65, 1)), null, frame, 12, 12);
+                picture.Draw(context, frame.Deflate(5));
+            }
+        }
         var lean = Math.Clamp((_to.Center.X - _from.Center.X) / 60, -14, 14) * height;
         var face = new Rect(new Point(-size.Width / 2, -size.Height / 2), size);
         using var place = context.PushTransform(
             Matrix.CreateScale(1 + 0.1 * height, 1 + 0.1 * height)
+            * Matrix.CreateRotation(roll)
             * new Rotate3DTransform(0, lean, lean / 4, 0, 0, 0, 900).Value
             * Matrix.CreateTranslation(centre.X, centre.Y));
         context.DrawRectangle(Brushes.Transparent, null, new RoundedRect(face, Radius.Medium), Shadows.Dialog);

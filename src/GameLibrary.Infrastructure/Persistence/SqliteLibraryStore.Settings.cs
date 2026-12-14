@@ -48,13 +48,20 @@ public sealed partial class SqliteLibraryStore
     Task<AppSettings> ISettingsStore.LoadAsync(CancellationToken cancellationToken)
         => database.TransactAsync(async (connection, transaction) =>
         {
-            var motion = await connection.SingleOrDefaultAsync("SELECT value FROM setting WHERE key = 'motion';", row => row.Text("value"),
-                transaction: transaction, cancellationToken: cancellationToken).ConfigureAwait(false);
-            return new AppSettings(Enum.TryParse<MotionPreference>(motion, out var preference) ? preference : AppSettings.Default.Motion);
+            async Task<string?> Read(string key) => await connection.SingleOrDefaultAsync(
+                "SELECT value FROM setting WHERE key = $key;", row => row.Text("value"), new { key }, transaction, cancellationToken).ConfigureAwait(false);
+            return new AppSettings(
+                Enum.TryParse<MotionPreference>(await Read("motion").ConfigureAwait(false), out var motion) && Enum.IsDefined(motion) ? motion : AppSettings.Default.Motion,
+                Enum.TryParse<JuiceLevel>(await Read("juice").ConfigureAwait(false), out var juice) && Enum.IsDefined(juice) ? juice : AppSettings.Default.Juice,
+                (await Read("sound").ConfigureAwait(false)) switch { "0" => false, "1" => true, _ => AppSettings.Default.Sound },
+                int.TryParse(await Read("volume").ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture, out var volume)
+                    ? Math.Clamp(volume, 0, 100) : AppSettings.Default.Volume,
+                Enum.TryParse<HoverTune>(await Read("hover_tune").ConfigureAwait(false), out var tune) && Enum.IsDefined(tune) ? tune : AppSettings.Default.Tune,
+                (await Read("randomize_tune").ConfigureAwait(false)) switch { "0" => false, "1" => true, _ => AppSettings.Default.RandomizeTune });
         }, cancellationToken);
 
     public Task SaveAsync(AppSettings settings, CancellationToken cancellationToken)
         => database.TransactAsync((connection, transaction) => connection.ExecuteAsync(
-            "INSERT INTO setting (key, value) VALUES ('motion', $value) ON CONFLICT (key) DO UPDATE SET value = excluded.value;",
-            new { value = settings.Motion }, transaction, cancellationToken), cancellationToken);
+            "INSERT INTO setting (key, value) VALUES ('motion', $value), ('juice', $juice), ('sound', $sound), ('volume', $volume), ('hover_tune', $tune), ('randomize_tune', $randomize) ON CONFLICT (key) DO UPDATE SET value = excluded.value;",
+            new { value = settings.Motion, juice = settings.Juice, sound = settings.Sound ? 1 : 0, volume = settings.Volume, tune = settings.Tune, randomize = settings.RandomizeTune ? 1 : 0 }, transaction, cancellationToken), cancellationToken);
 }

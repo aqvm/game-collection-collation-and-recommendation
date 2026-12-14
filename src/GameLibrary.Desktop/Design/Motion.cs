@@ -23,6 +23,18 @@ internal static partial class Motion
 
     public static event Action? Changed;
 
+    public static JuiceLevel Level { get; private set; } = JuiceLevel.Standard;
+    public static bool Wild => IsEnabled && Level >= JuiceLevel.Unrestrained;
+    public static bool Deranged => IsEnabled && Level == JuiceLevel.Deranged;
+    public static double Energy => Deranged ? 3 : Wild ? 1.65 : 1;
+
+    public static void Configure(AppSettings settings)
+    {
+        Level = settings.Juice;
+        Preference = settings.Motion;
+        Sound.Configure(settings);
+    }
+
     public static bool IsEnabled { get; private set; } = SystemAllowsAnimation();
 
     public static MotionPreference Preference
@@ -31,7 +43,7 @@ internal static partial class Motion
         set
         {
             _preference = value;
-            var enabled = value switch
+            var enabled = Level != JuiceLevel.Reduced && value switch
             {
                 MotionPreference.Full => true,
                 MotionPreference.Reduced => false,

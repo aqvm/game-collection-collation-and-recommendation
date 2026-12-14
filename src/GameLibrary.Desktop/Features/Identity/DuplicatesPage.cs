@@ -73,8 +73,8 @@ internal sealed class DuplicatesPage : View<DuplicatesViewModel>
             LineSpacing = Space.S,
             Children =
             {
-                Ui.Button(Icons.Merge, candidate.MergeIntoFirstLabel, candidate.MergeIntoFirstCommand, classes: ["subtle", "small"]).Tip($"Same game: combine both under “{candidate.First.Title}”"),
-                Ui.Button(Icons.Merge, candidate.MergeIntoSecondLabel, candidate.MergeIntoSecondCommand, classes: ["subtle", "small"]).Tip($"Same game: combine both under “{candidate.Second.Title}”")
+                Ui.Button(Icons.Merge, candidate.MergeIntoFirstLabel, candidate.MergeIntoFirstCommand, classes: ["subtle", "small"]).Named("KeepFirst").Tip($"Same game: combine both under “{candidate.First.Title}”"),
+                Ui.Button(Icons.Merge, candidate.MergeIntoSecondLabel, candidate.MergeIntoSecondCommand, classes: ["subtle", "small"]).Named("KeepSecond").Tip($"Same game: combine both under “{candidate.Second.Title}”")
                     .Also(button => button.IsVisible = !candidate.SameTitle),
                 Ui.Button(Icons.Close, "Different games", candidate.KeepSeparateCommand, classes: ["ghost", "small"]).Tip("Never suggest this pair again"),
                 Ui.Button(Icons.Link, "Related…", candidate.RelateCommand, classes: ["ghost", "small"]).Tip("Different games that belong together, such as a remaster"),

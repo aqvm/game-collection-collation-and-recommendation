@@ -14,6 +14,25 @@ internal sealed class SettingsPage : View<SettingsViewModel>
     {
         var header = Parts.Header("Settings", Ui.Text("Preferences, storage, and where your data lives.", "caption"));
 
+        var juice = Ui.Card(Ui.Column(Space.S,
+            Ui.Text("Juice", "title"),
+            new ComboBox { ItemsSource = SettingsViewModel.Levels, MinWidth = 210 }.Named("Juice").Labelled("Juice")
+                .Bound(SelectingItemsControl.SelectedItemProperty, B(vm => vm.Level, Avalonia.Data.BindingMode.TwoWay)),
+            Ui.Text(null, "caption", "wrap").Bound(TextBlock.TextProperty, B(vm => vm.Description)),
+            Ui.Text("Reduced motion always takes precedence.", "caption"),
+            new CheckBox { Content = "Sound effects" }.Named("SoundEnabled")
+                .Bound(ToggleButton.IsCheckedProperty, B(vm => vm.SoundEnabled, Avalonia.Data.BindingMode.TwoWay)),
+            Ui.Row(Space.M, Ui.Text("Hover music", "strong").Also(text => text.VerticalAlignment = VerticalAlignment.Center),
+                new ComboBox { ItemsSource = Songbook.Menu, MinWidth = 335, MaxDropDownHeight = 360 }.Named("HoverMusic").Labelled("Hover music")
+                    .Bound(SelectingItemsControl.SelectedItemProperty, B(vm => vm.Song, Avalonia.Data.BindingMode.TwoWay))),
+            new CheckBox { Content = "Randomize hover music on startup" }.Named("RandomizeTune")
+                .Bound(ToggleButton.IsCheckedProperty, B(vm => vm.RandomizeTune, Avalonia.Data.BindingMode.TwoWay)),
+            Ui.Text("Turn this off to return to your last manual pick. Choosing Off keeps hover music silent on startup.", "caption", "wrap"),
+            Ui.Columns("Auto,*,Auto", Ui.Text("Volume", "strong"),
+                new Slider { Minimum = 0, Maximum = 100, TickFrequency = 1, IsSnapToTickEnabled = true, Margin = new Thickness(12, 0) }
+                    .Named("Volume").Labelled("Effects volume").Bound(RangeBase.ValueProperty, B(vm => vm.Volume, Avalonia.Data.BindingMode.TwoWay)),
+                Ui.Text(null, "caption").Bound(TextBlock.TextProperty, Bindings.Of((SettingsViewModel vm) => vm.Volume, v => $"{v:0}%")))));
+
         var motion = Ui.Card(Ui.Column(Space.M,
             Ui.Text("Motion", "title"),
             new ItemsControl
@@ -66,7 +85,7 @@ internal sealed class SettingsPage : View<SettingsViewModel>
             Ui.Text(null, "caption").Bound(TextBlock.TextProperty, B(vm => vm.SchemaVersion)),
             Ui.Text("Running in a sandbox profile: the personal library is untouched.", "caption", "positive").VisibleWhen((SettingsViewModel vm) => vm.IsSandbox)));
 
-        var body = Ui.Column(Space.XL, header, motion, never, covers, data, about);
+        var body = Ui.Column(Space.XL, header, juice, motion, never, covers, data, about);
         body.Margin = new Thickness(Space.XXL);
         body.MaxWidth = 760;
         body.HorizontalAlignment = HorizontalAlignment.Left;

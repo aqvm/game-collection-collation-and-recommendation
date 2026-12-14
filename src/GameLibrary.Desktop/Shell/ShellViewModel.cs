@@ -124,6 +124,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             return;
         }
 
+        var saved = _options.InitialSettings ?? await _services.Settings.LoadAsync(CancellationToken.None);
+        Motion.Configure(saved with { Tune = Songbook.AtStartup(saved, Random.Shared) });
         var workspace = new Workspace(_services, Notifications, Dialogs);
         Workspace = workspace;
         Activity = new ActivityViewModel(_services.Activity, _services.Time);
@@ -133,13 +135,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Duplicates = new DuplicatesViewModel(workspace);
         Connections = new ConnectionsViewModel(workspace);
         Tags = new TagsViewModel(workspace);
-        Settings = new SettingsViewModel(workspace);
+        Settings = new SettingsViewModel(workspace, saved);
         workspace.ViewChanged += OnViewChanged;
         workspace.NavigationRequested += (page, game) => Show(page, game);
         workspace.TagRequested += OpenTag;
         OnViewChanged(workspace.View);
 
-        Motion.Preference = (await _services.Settings.LoadAsync(CancellationToken.None)).Motion;
         Show(Destination.Library);
         IsReady = true;
 
@@ -170,10 +171,23 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private Task Undo() => Workspace?.UndoLatestAsync() ?? Task.CompletedTask;
 
+    internal static Cue PageSound(Destination page) => page switch
+    {
+        Destination.Tonight => Cue.Tonight,
+        Destination.Library => Cue.Library,
+        Destination.Backlog => Cue.Backlog,
+        Destination.Duplicates => Cue.Duplicates,
+        Destination.Connections => Cue.Connections,
+        Destination.Tags => Cue.Tags,
+        Destination.Settings => Cue.Settings,
+        _ => throw new ArgumentOutOfRangeException(nameof(page)),
+    };
+
     public void Show(Destination page, GameId? game = null)
     {
         if (!IsReady && Library is null)
             return;
+        if (IsReady) Sound.Play(PageSound(page));
         Tags!.IsShown = page == Destination.Tags;
         foreach (var item in Navigation)
             item.IsSelected = item.Page == page;

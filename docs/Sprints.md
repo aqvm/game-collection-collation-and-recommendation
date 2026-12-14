@@ -146,7 +146,7 @@ Today motion is a 3-pixel lift on cover hover and a few short fades. Panes and d
 - [x] The Tonight reveal, described below: set the mood, commit, then one game arrives with anticipation. Turning it down visibly sends it away.
 - [x] Something to do just for fun: shuffling the library.
 - [x] **Scales that read at a glance.** In "How it plays", the scale's name sits on the left of the line above the bar with "Sure" and "Correct" on the right, so the scale seems to run from Novelty to Correct. The real ends, Familiar and Novel, are below in fainter text. The two ends must be what the eye pairs with the bar, and the certainty and the correction must not look like an end. This applies everywhere scales appear: the detail pane, Tonight and its mood sliders. (From the person's testing on 2026-12-12.)
-- [ ] Optional sound, off by default, with volume and mute.
+- [x] Optional sound with volume and mute. Enabled by default during the current testing pass.
 - [ ] Reduced motion gives every moment a still equivalent. Keyboard, focus and screen-reader behaviour is unchanged.
 - [ ] Measure frame time while dragging and scrolling a real library. Motion never delays input.
 
@@ -181,6 +181,17 @@ This replaces Sprint 4's "recompute when sliders change". The scoring does not c
 - Testing this showed that the arrow keys, Home and End never reached the library grid. They do now.
 
 Frame time was measured in a test window with 440 invented games, on the development computer with software drawing. The median frame took 8 ms while shuffling and 14 ms while scrolling, and 1 in 20 scrolling frames took about 25 ms or more. Opening a game takes one longer frame, up to 76 ms the first time. Still open: the same measurement in the real window and while dragging, a check with a screen reader, and sound.
+
+### Sprint 5.5 — Excessive and Unnecessary Delight
+
+The four Juice settings range from Reduced to Standard, Unrestrained and Deranged. The current test defaults are Deranged and sound on at 28%. Saved choices take precedence. Reduced motion overrides the Juice setting. Ctrl+7 opens Settings.
+
+- The library responds to nearby pointers, scrolling, clicks and selection. Newly discovered covers turn over and the selected game's color lights the page. Shuffle gathers the visible cards, riffles them and deals them out again. Repeat for a bigger show.
+- Pinning, removing, merging, undoing a merge, correcting a scale and finishing a game each have distinct feedback. Completed games retain a stamp on the cover. The medal spins when clicked.
+- Tonight's sky takes its color and movement from the mood sliders. Refusing sends the card tumbling away. Accepting brings the chosen cover forward and stamps it for tonight.
+- Windows plays locally synthesized 48 kHz stereo effects. The low slider stop descends and the high stop chimes upward. The mixer prepares the sounds once, then queues short blocks as Windows returns them.
+- Each extra Shuffle press kicks the deck apart immediately. Scroll speed controls pitch and full turns around a horizontal axis. Pins follow their games during reordering. Hover sparks are reserved for interactive targets. Clicks make ripples even on empty space.
+- On Tonight, low Intensity weaves an aurora and high Intensity brings fireworks. Thinking adds facets and Vibing leaves delayed color trails. Novelty sets the palette, Session controls the rhythm, Commitment sets the size and complexity, and Neglect ages the starfield toward amber.
 
 **Demo:** Someone who does not care about backlogs picks up the mouse and plays with the app for a minute. With reduced motion on, nothing is lost but the movement.
 

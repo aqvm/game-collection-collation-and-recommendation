@@ -15,6 +15,22 @@ What works today (Sprint 5 in progress):
 
 Library insights, more platforms and an installer belong to later sprints (see [Sprints](docs/Sprints.md)).
 
+## Juice
+
+Press **Ctrl+7** to open Settings. Choose **Reduced** for still cards, **Standard** for light feedback, **Unrestrained** for a bigger performance, or **Deranged** for spinning covers, rainbow trails and a deck that practically explodes. Reduce motion overrides all four levels. Follow Windows respects the system animation setting at startup.
+
+For testing, new profiles start on **Deranged** with **sound on** at 28%. Saved settings take precedence. Mute the effects or adjust their volume independently of Windows. All sounds are synthesized locally.
+
+Each sidebar destination has its own sound. Selecting a cover plays a short pick and a chime when it lands in the details pane. **Settings → Hover music** offers 36 short arrangements, including Beethoven’s Ode to Joy and the central theme from Holst’s Jupiter. Moving between controls plays the notes at your own tempo.
+
+**Randomize hover music on startup** is on by default. The app draws once per launch. Pick a different tune at any time, or turn off randomization to return to your last manual pick. **Off** silences just the hover notes and stays silent across launches, even with randomization on.
+
+Drag a slider quickly to stretch its handle and hit an end to squeeze out droplets. Pinned rows swing as you carry them and click as they change slots. Sending a game to Purgatory opens a fiery rift. Restore the game or undo the change to see it return.
+
+Open the bell beside **Recent activity** in the top bar to review the last 50 notifications from this session. Opening marks them read. You can undo eligible changes, dismiss individual entries or clear the list. **Ctrl+Z** still works after clearing notifications.
+
+Try shuffling in quick succession, spinning the cards with a fast scroll, right-clicking a game or clicking the medal after finishing a game. On Tonight, lower Intensity for an aurora or raise it for fireworks. Moving between Thinking and Vibing turns sharp facets into long trails of light.
+
 ## Run
 
 ```powershell

@@ -251,7 +251,7 @@ internal sealed class ConnectionsPage : View<ConnectionsViewModel>
 
     private Button Link(string text, Uri uri)
     {
-        var button = new Button { Content = text, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left, Foreground = Palette.Brush(Palette.AccentHover) }.Styled("ghost");
+        var button = new Button { Content = text, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left, Foreground = Palette.Brush(Palette.AccentHover) }.Styled("ghost").Named("Source");
         button.Click += async (_, _) =>
         {
             if (TopLevel.GetTopLevel(this) is { } top)

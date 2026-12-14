@@ -9,6 +9,7 @@ namespace GameLibrary.Desktop.Design;
 /// </summary>
 internal static class Icons
 {
+    public static readonly Geometry Bell = Geometry.Parse("M2 18 L5 14 V10 Q5 4 10.5 3 V1 H13.5 V3 Q19 4 19 10 V14 L22 18 Z M6 16 H18 L17 14 V10 Q17 5 12 5 Q7 5 7 10 V14 Z M9 20 H15 Q14.5 23 12 23 Q9.5 23 9 20 Z");
     public static readonly Geometry Library = Geometry.Parse("M4 3h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z M14 3h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z M4 13h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z M14 13h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z");
 
     public static readonly Geometry Moon = Geometry.Parse("M20.5 14.6A8.8 8.8 0 0 1 9.4 3.5 8.8 8.8 0 1 0 20.5 14.6z");

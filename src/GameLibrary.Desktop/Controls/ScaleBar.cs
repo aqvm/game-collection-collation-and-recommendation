@@ -22,6 +22,7 @@ internal sealed class ScaleBar : Control
     private const int Remembered = 24;
     private static readonly Dictionary<object, double> Stood = [];
 
+    private readonly Spring _halo = new(Feel.Settling);
     private readonly Spring _at = new(Feel.Settling, 0.5);
     private readonly SpringDriver _driver;
 
@@ -35,7 +36,7 @@ internal sealed class ScaleBar : Control
 
     static ScaleBar() => AffectsRender<ScaleBar>(ValueProperty, IsGuessProperty, IsCorrectedProperty);
 
-    public ScaleBar() => _driver = new SpringDriver(this, InvalidateVisual, _at);
+    public ScaleBar() => _driver = new SpringDriver(this, InvalidateVisual, _at, _halo);
 
     public object? Key
     {
@@ -89,6 +90,8 @@ internal sealed class ScaleBar : Control
 
     private void Slide()
     {
+        if (Motion.IsEnabled && Key is { } previous && Stood.TryGetValue(previous, out var old) && old != Value)
+            _halo.Kick(27 * Motion.Energy);
         _at.Target = Value;
         _driver.Wake();
         if (Key is not { } key)
@@ -112,6 +115,11 @@ internal sealed class ScaleBar : Control
         context.DrawLine(Tick, new Point(Marker + width / 2, middle - 4), new Point(Marker + width / 2, middle + 4));
 
         var centre = new Point(Marker + width * Math.Clamp(_at.Value, 0, 1), middle);
+        if (_halo.Value > 0 && Motion.IsEnabled)
+        {
+            var alpha = Math.Min(1, _halo.Value);
+            context.DrawEllipse(Palette.Brush(Palette.AccentHover, alpha * 0.34), null, centre, Marker + alpha * 17, Marker + alpha * 9);
+        }
         if (IsCorrected)
             context.DrawEllipse(Corrected, Ring, centre, Marker, Marker);
         else if (IsGuess)

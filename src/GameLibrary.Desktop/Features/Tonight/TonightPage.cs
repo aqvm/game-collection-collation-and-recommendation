@@ -38,6 +38,22 @@ internal sealed class TonightPage : View<TonightViewModel>
     private static readonly TimeSpan Guard = TimeSpan.FromSeconds(0.4);
 
     private readonly Timeline _timeline;
+    private readonly NightSky _sky = new();
+    private readonly Border _seal = new()
+    {
+        Name = "TonightSeal",
+        Background = Palette.Brush(Palette.Ink, 0.86),
+        BorderBrush = Palette.Brush(Palette.Positive),
+        BorderThickness = new Thickness(3),
+        Padding = new Thickness(16, 7),
+        CornerRadius = Radius.Medium,
+        Child = Ui.Row(Space.S, Icons.Glyph(Icons.Check, 22, Palette.Brush(Palette.Positive)), Ui.Text("TONIGHT", "strong", "positive")),
+        HorizontalAlignment = HorizontalAlignment.Right,
+        VerticalAlignment = VerticalAlignment.Bottom,
+        Margin = new Thickness(18),
+        IsVisible = false,
+        IsHitTestVisible = false,
+    };
     private readonly HiddenCard _card = new() { Name = "HiddenCard" };
     private readonly Panel _waiting;
     private readonly ScrollViewer _answer;
@@ -66,7 +82,7 @@ internal sealed class TonightPage : View<TonightViewModel>
 
         Content = Ui.Table("*", "Auto,*",
             header.Also(grid => grid.Margin = new Thickness(Space.XXL, Space.XXL, Space.XXL, Space.L)).Cell(row: 0),
-            new Panel { Children = { Mood(), _answer, _waiting, _card, empty } }.Cell(row: 1));
+            new Panel { Children = { _sky, Mood(), _answer, _waiting, _card, empty } }.Cell(row: 1));
     }
 
     private static ScrollViewer Mood()
@@ -216,6 +232,9 @@ internal sealed class TonightPage : View<TonightViewModel>
         {
             Children = { new CoverView { Source = game.CoverPath, Title = game.Title, Accent = game.Accent, CornerRadius = Radius.Medium, MonogramSize = 56, Game = game.Id, BoxShadow = Shadows.Lifted } },
         };
+        if (_seal.Parent is Panel previous) previous.Children.Remove(_seal);
+        surface.Children.Add(new Glint());
+        surface.Children.Add(_seal);
         surface.Children.Add(new Tilt(surface, Radius.Medium).Light);
         _cover = new AspectBox { Child = surface }.Named("TonightCover");
         _title = Ui.Column(Space.XS,
@@ -252,12 +271,15 @@ internal sealed class TonightPage : View<TonightViewModel>
             return;
         vm.PropertyChanged += OnViewModelChanged;
         _shown = vm.Stage;
+        _sky.Watch(vm);
         Settle();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        Sound.StopReveal();
+        _sky.Watch(null);
         _timeline.Stop();
         _top?.RemoveHandler(KeyDownEvent, OnAnyKeyDown);
         _top?.RemoveHandler(KeyUpEvent, OnAnyKeyUp);
@@ -285,6 +307,12 @@ internal sealed class TonightPage : View<TonightViewModel>
 
     private void OnViewModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(TonightViewModel.IsAccepted) && _shown == TonightStage.Revealed)
+        {
+            _timeline.Stop();
+            Settle();
+            if (_watched?.IsAccepted == true) Crown();
+        }
         if (e.PropertyName != nameof(TonightViewModel.Stage) || _watched is not { } vm || vm.Stage == _shown)
             return;
         var from = _shown;
@@ -312,6 +340,9 @@ internal sealed class TonightPage : View<TonightViewModel>
     /// <summary>Shows the current stage at rest.</summary>
     private void Settle()
     {
+        _sky.Bloom = 0;
+        _seal.IsVisible = _shown == TonightStage.Revealed && _watched?.IsAccepted == true;
+        _seal.RenderTransform = new RotateTransform(-8);
         _answer.IsVisible = _shown == TonightStage.Revealed;
         _waiting.IsVisible = _shown == TonightStage.Choosing;
         _card.IsVisible = _waiting.IsVisible;
@@ -329,6 +360,7 @@ internal sealed class TonightPage : View<TonightViewModel>
     /// <summary>The refused game is thrown off the page before the next card is dealt.</summary>
     private void SendAway()
     {
+        Sound.Play(Cue.Paper);
         // It may be refused while still arriving, so whatever was under way is finished first.
         Settle();
         (_answer.IsVisible, _waiting.IsVisible, _card.IsVisible) = (true, false, false);
@@ -336,7 +368,8 @@ internal sealed class TonightPage : View<TonightViewModel>
         _timeline.Play(LeaveFor, elapsed =>
         {
             var gone = elapsed / LeaveFor;
-            _pick.RenderTransform = new MatrixTransform(Matrix.CreateRotation(-0.3 * gone * gone) * Matrix.CreateTranslation(-1.6 * AnswerWidth * gone * gone, 60 * gone * gone));
+            _pick.RenderTransform = new MatrixTransform(Matrix.CreateScale(1 - 0.74 * gone, 1 - 0.74 * gone) *
+                Matrix.CreateRotation(-2.3 * Motion.Energy * gone * gone) * Matrix.CreateTranslation(-1.6 * AnswerWidth * gone * gone, -160 * Math.Sin(Math.PI * gone)));
             foreach (var part in _rest)
                 part.Opacity = Math.Max(0, 1 - gone * 2.5);
         }, () => BuildUp(NextBuildUp));
@@ -344,6 +377,7 @@ internal sealed class TonightPage : View<TonightViewModel>
 
     private void BuildUp(TimeSpan length)
     {
+        Sound.Play(Cue.Reveal);
         Settle();
         _answer.Offset = default;
         UpdateLayout();
@@ -357,6 +391,8 @@ internal sealed class TonightPage : View<TonightViewModel>
     /// <summary>The card turns face up in a burst of light, then the reasons follow one after another.</summary>
     private void TurnOver()
     {
+        Sound.StopReveal();
+        Sound.Play(Cue.Land);
         Settle();
         _answer.Offset = default;
         UpdateLayout();
@@ -389,6 +425,36 @@ internal sealed class TonightPage : View<TonightViewModel>
     }
 
     /// <summary>The card lies where the cover will be. Both follow from the same few measures.</summary>
+    private void Crown()
+    {
+        Sound.Play(Cue.Accept);
+        if (!Motion.IsEnabled) return;
+        var landed = false;
+        var span = TimeSpan.FromSeconds(Motion.Deranged ? 2.4 : 1.15);
+        _answer.Offset = default;
+        _timeline.Play(span, elapsed =>
+        {
+            var t = elapsed / span;
+            var rise = Math.Sin(Math.PI * t);
+            var size = 1 + rise * 0.09 * Motion.Energy;
+            _pick.RenderTransform = new MatrixTransform(Matrix.CreateScale(size, size) *
+                Matrix.CreateRotation(Motion.Deranged ? Math.Sin(Math.Tau * t * 2) * rise * 0.21 : 0));
+            _sky.Bloom = rise;
+            foreach (var part in _rest) part.Opacity = 1 - 0.84 * rise;
+            _seal.IsVisible = t >= 0.2;
+            var stamp = 1 + 2 * Motion.Energy * Math.Pow(Math.Max(0, 1 - t / 0.43), 2);
+            _seal.RenderTransform = new MatrixTransform(Matrix.CreateScale(stamp, stamp) * Matrix.CreateRotation(-0.14));
+            if (t < 0.43 || landed) return;
+            landed = true;
+            Sound.Play(Cue.Pin);
+            Tactile.SparkLayer.At(_seal, new Point(64, 20), Tactile.Impact.Grand, Palette.Positive);
+            if (Motion.Wild)
+                for (var i = 0; i < (Motion.Deranged ? 7 : 3); i++)
+                    Tactile.SparkLayer.At(_pick, new Point(_pick.Bounds.Width * (i + 1) / (Motion.Deranged ? 8 : 4), 24 + i % 2 * 205),
+                        Tactile.Impact.Grand, HsvColor.ToRgb(i * 47, 0.6, 1));
+        }, Settle);
+    }
+
     private void PlaceCard()
     {
         var page = _waiting.Bounds.Width > 0 ? _waiting.Bounds.Width : _card.Bounds.Width;

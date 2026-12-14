@@ -16,6 +16,58 @@ namespace GameLibrary.Desktop.Features.Library;
 internal sealed class GameCardView : Border
 {
     private readonly Border _ring;
+    // Only the face turns on the horizontal axle. The transparent outer card remains clickable edge-on.
+    private readonly Border _sail = new() { CornerRadius = Radius.Large, Background = Palette.Brush(Palette.Surface), BoxShadow = Shadows.Card };
+    private readonly Spring _pitch = new(new Feel(420, 36), precision: 0.12);
+    private readonly SpringDriver _wind;
+    private long _lastGust;
+
+    internal double Pitch => _pitch.Value;
+
+    internal void Gust(double speed)
+    {
+        if (!Motion.IsEnabled) return;
+        var now = Environment.TickCount64;
+        var direction = Math.Sign(speed);
+        if (Math.Abs(speed) >= 3.25 && now - _lastGust > 125)
+        {
+            // Begin one more revolution only if the previous one is nearly complete.
+            if (Math.Abs(_pitch.Target - _pitch.Value) < 105)
+            {
+                _pitch.Target += direction * 360;
+                _pitch.Kick(direction * 1100);
+                _lastGust = now;
+            }
+        }
+        else if (_pitch.Target == 0)
+        {
+            // Give a wheel notch a visible kick. Repeated trackpad events sustain the lean
+            // without stacking velocity, and the spring returns home as soon as input stops.
+            var lean = direction * Math.Min(46, 38 * Math.Sqrt(Math.Abs(speed) * Motion.Energy));
+            _pitch.Kick(Math.Clamp((lean - _pitch.Value) * 39 - _pitch.Velocity, -2100, 2100));
+        }
+        _wind.Wake();
+    }
+
+    internal void ResetWind()
+    {
+        _lastGust = 0;
+        _pitch.Jump(0);
+        _sail.RenderTransform = null;
+    }
+    private readonly Border _face = new() { IsHitTestVisible = false };
+
+    // If a new game replaces a visible one, the old face stays on top until the deck closes.
+    public void ShowPrevious(GameCardViewModel? old)
+    {
+        _face.Child = old is null ? null : Ui.Column(8,
+            new AspectBox { Child = new CoverView { Title = old.Title, Source = old.CoverPath, Accent = old.Accent, CornerRadius = Radius.Large } },
+            Ui.Text(old.Title, "strong", "trim").Also(text => text.Margin = new Thickness(Space.M, 0)));
+        _face.Background = old is null ? null : Palette.Brush(Palette.Surface);
+    }
+    internal Border Check { get; } = Badge(Icons.Check, "Selected", HorizontalAlignment.Right)
+        .Also(b => { b.VerticalAlignment = VerticalAlignment.Bottom; b.Background = Palette.Brush(Palette.Accent); b.IsHitTestVisible = false; })
+        .VisibleWhen((GameCardViewModel card) => card.IsSelected);
 
     /// <summary>How the card moves, for the grid that deals and shuffles it.</summary>
     public Tilt Tilt { get; }
@@ -27,9 +79,15 @@ internal sealed class GameCardView : Border
         Focusable = false;
         Cursor = new Cursor(StandardCursorType.Hand);
         CornerRadius = Radius.Large;
-        Background = Palette.Brush(Palette.Surface);
-        BoxShadow = Shadows.Card;
-        this.Animate(() => [Motion.Shadow(BoxShadowProperty, Motion.Quick)]);
+        Background = Brushes.Transparent;
+        Child = _sail;
+        _sail.Animate(() => [Motion.Shadow(BoxShadowProperty, Motion.Quick)]);
+        _wind = new SpringDriver(this, () =>
+        {
+            if (_pitch.IsSettled || !Motion.IsEnabled) ResetWind();
+            else _sail.RenderTransform = new MatrixTransform(new Rotate3DTransform(_pitch.Value, 0, 0, 0, 0, 0, 540).Value);
+        }, _pitch);
+        DetachedFromVisualTree += (_, _) => ResetWind();
         Tilt = new Tilt(this, Radius.Large);
 
         Cover = new CoverView { CornerRadius = new CornerRadius(14, 14, 0, 0), MonogramSize = 28 }
@@ -40,6 +98,20 @@ internal sealed class GameCardView : Border
 
         var pinned = Badge(Icons.Pin, "Pinned in the backlog", HorizontalAlignment.Left)
             .VisibleWhen((GameCardViewModel card) => card.IsPinned);
+        var stamp = new Border
+        {
+            Background = Palette.Brush(Palette.Ink, 0.82),
+            BorderBrush = Palette.Brush(Palette.For(Domain.LifecycleState.Done)),
+            BorderThickness = new Thickness(2),
+            Child = Ui.Row(4, Icons.Glyph(Icons.Trophy, 14, Palette.Brush(Palette.For(Domain.LifecycleState.Done))), Ui.Text("FINISHED", "caption", "strong")),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Top,
+            Padding = new Thickness(7, 3),
+            Margin = new Thickness(9),
+            CornerRadius = Radius.Small,
+            RenderTransform = new RotateTransform(-6),
+            IsHitTestVisible = false,
+        }.Bound(IsVisibleProperty, Bindings.Of((GameCardViewModel card) => card.State, state => state == Domain.LifecycleState.Done));
         var suggestion = Badge(Icons.Sparkle, "A status suggestion is waiting", HorizontalAlignment.Right)
             .VisibleWhen((GameCardViewModel card) => card.HasSuggestion);
 
@@ -62,13 +134,14 @@ internal sealed class GameCardView : Border
         }.Animate(() => [Motion.Double(OpacityProperty, Motion.Quick)]);
         _ring.Bind(OpacityProperty, Bindings.Of((GameCardViewModel card) => card.IsSelected, selected => selected ? 1d : 0d));
 
-        Child = new Panel
+        _sail.Child = new Panel
         {
             Children =
             {
                 Ui.Table("*", "Auto,Auto",
-                    new AspectBox { Child = new Panel { Children = { Cover, pinned, suggestion } } }.Cell(row: 0),
+                    new AspectBox { Child = new Panel { Children = { Cover, pinned, suggestion, stamp, Check } } }.Cell(row: 0),
                     Ui.Column(4, title, facts).Also(stack => stack.Margin = new Thickness(Space.M, 10, Space.M, Space.M)).Cell(row: 1)),
+                _face.Also(face => face.CornerRadius = Radius.Large),
                 Tilt.Light,
                 _ring,
             },
@@ -79,14 +152,14 @@ internal sealed class GameCardView : Border
     {
         base.OnPointerEntered(e);
         ZIndex = 1;
-        BoxShadow = Shadows.Lifted;
+        _sail.BoxShadow = Shadows.Lifted;
     }
 
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
         ZIndex = 0;
-        BoxShadow = Shadows.Card;
+        _sail.BoxShadow = Shadows.Card;
     }
 
     private static Border Badge(Geometry icon, string tip, HorizontalAlignment side) => new Border

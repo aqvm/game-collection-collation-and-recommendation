@@ -29,6 +29,18 @@ internal sealed class CelebrationLayer : Control
     private TimeSpan _elapsed;
     private TimeSpan? _last;
     private int _generation;
+    private double _spinAt = -1;
+    private Color _accent;
+
+    public bool Spin(Point point)
+    {
+        if (!IsPlaying || !Motion.IsEnabled || ((Vector)(point - _centre)).Length > MedalRadius) return false;
+        _spinAt = _elapsed.TotalSeconds;
+        _medal.Kick(4);
+        Sound.Play(Cue.Tick, 8);
+        Tactile.SparkLayer.At(this, point, Tactile.Impact.Grand, _accent);
+        return true;
+    }
 
     public CelebrationLayer()
     {
@@ -38,12 +50,16 @@ internal sealed class CelebrationLayer : Control
 
     public bool IsPlaying { get; private set; }
 
+    internal Point Centre => _centre;
+
     public int PiecesInTheAir => _pieces.Count;
 
     /// <summary>Plays once from a point. Another finish while it plays starts it afresh there.</summary>
     public void Play(Point centre, string words, Color accent)
     {
         _generation++;
+        _spinAt = -1;
+        _accent = accent;
         _centre = centre;
         _words = new FormattedText(words, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default, weight: FontWeight.Bold), TypeScale.Heading, Palette.Brush(Palette.Text));
         _elapsed = TimeSpan.Zero;
@@ -77,10 +93,10 @@ internal sealed class CelebrationLayer : Control
     {
         var random = new Random(_generation);
         Color[] colours = [Gold, Gold, accent, Palette.AccentHover, Colors.White];
-        for (var index = 0; index < Pieces; index++)
+        for (var index = 0; index < Pieces * Motion.Energy; index++)
         {
             var angle = random.NextDouble() * Math.Tau;
-            var speed = 160 + random.NextDouble() * 520;
+            var speed = (160 + random.NextDouble() * 520) * Math.Sqrt(Motion.Energy);
             _pieces.Add(new Piece(
                 Palette.Brush(colours[index % colours.Length]),
                 new Size(5 + random.NextDouble() * 5, 3 + random.NextDouble() * 4),
@@ -117,6 +133,7 @@ internal sealed class CelebrationLayer : Control
         // Each piece's place follows from the time alone, so a dropped frame never changes its path.
         var time = _elapsed.TotalSeconds;
         var slowed = (1 - Math.Exp(-2.2 * time)) / 2.2;
+        if (!Motion.IsEnabled) _pieces.Clear();
         foreach (var piece in _pieces)
         {
             var at = new Point(_centre.X + piece.Velocity.X * slowed, _centre.Y + piece.Velocity.Y * slowed + Gravity * time * time / 4);
@@ -126,11 +143,16 @@ internal sealed class CelebrationLayer : Control
 
         using (context.PushTransform(Matrix.CreateScale(_medal.Value, _medal.Value) * Matrix.CreateTranslation(_centre.X, _centre.Y)))
         {
-            context.DrawEllipse(Palette.Brush(Gold, 0.25), null, default, MedalRadius + 9, MedalRadius + 9);
-            context.DrawEllipse(Palette.Brush(Gold), null, default, MedalRadius, MedalRadius);
-            const double Icon = 40;
-            using (context.PushTransform(Matrix.CreateTranslation(-12, -12) * Matrix.CreateScale(Icon / 24, Icon / 24)))
-                context.DrawGeometry(Palette.Brush(Palette.Ink), null, Icons.Trophy);
+            var turn = Math.Clamp((time - _spinAt) / 0.65, 0, 1);
+            using (context.PushTransform(Matrix.CreateRotation(Math.Tau * Motion.Ease.Ease(turn) * (Motion.Deranged ? 4 : 1))))
+            {
+                context.DrawEllipse(Palette.Brush(Gold, 0.25), null, default, MedalRadius + 9, MedalRadius + 9);
+                context.DrawEllipse(Palette.Brush(Gold), null, default, MedalRadius, MedalRadius);
+                const double Icon = 40;
+                using (context.PushTransform(Matrix.CreateTranslation(-12, -12) * Matrix.CreateScale(Icon / 24, Icon / 24)))
+                    context.DrawGeometry(Palette.Brush(Palette.Ink), null, Icons.Trophy);
+                context.DrawEllipse(null, new Pen(Palette.Brush(_accent), 4), default, MedalRadius - 4, MedalRadius - 4);
+            }
             if (_words is { } words)
             {
                 var top = MedalRadius + 18;

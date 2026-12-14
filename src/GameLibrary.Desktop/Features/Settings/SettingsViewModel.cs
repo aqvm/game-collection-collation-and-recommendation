@@ -40,14 +40,20 @@ internal sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly Workspace _workspace;
 
-    public SettingsViewModel(Workspace workspace)
+    public SettingsViewModel(Workspace workspace, AppSettings saved)
     {
         _workspace = workspace;
+        _level = Motion.Level;
+        _volume = Sound.Volume;
+        _song = Songbook.Find(Sound.Tune);
+        _manual = saved.Tune;
+        _randomizeTune = saved.RandomizeTune;
+        _soundEnabled = Sound.Enabled;
         MotionOptions =
         [
             new(MotionPreference.System, "Follow Windows", "Use the animation setting in Windows.", ChooseMotionAsync),
             new(MotionPreference.Reduced, "Reduce motion", "Changes appear instantly, without animation.", ChooseMotionAsync),
-            new(MotionPreference.Full, "Full motion", "Gentle transitions, even if Windows turns them off.", ChooseMotionAsync),
+            new(MotionPreference.Full, "Full motion", "Use the selected Juice level even when Windows animations are off.", ChooseMotionAsync),
         ];
         foreach (var option in MotionOptions)
             option.IsSelected = option.Preference == Motion.Preference;
@@ -59,6 +65,95 @@ internal sealed partial class SettingsViewModel : ObservableObject
     }
 
     public IReadOnlyList<MotionOptionViewModel> MotionOptions { get; }
+
+    private HoverTune _manual;
+    private bool _randomizeTune;
+    public bool RandomizeTune
+    {
+        get => _randomizeTune;
+        set
+        {
+            if (!SetProperty(ref _randomizeTune, value)) return;
+            if (!value) SetProperty(ref _song, Songbook.Find(_manual), nameof(Song));
+            _ = SaveAsync();
+        }
+    }
+
+    private Song _song;
+    public Song Song
+    {
+        get => _song;
+        set
+        {
+            if (value == null || !SetProperty(ref _song, value)) return;
+            _manual = value.Id;
+            _ = SaveAsync();
+            value.Play(0);
+        }
+    }
+
+    private JuiceLevel _level;
+    private double _volume;
+    private bool _soundEnabled;
+    private Task _pending = Task.CompletedTask;
+    public static IReadOnlyList<JuiceLevel> Levels { get; } = Enum.GetValues<JuiceLevel>();
+
+    public JuiceLevel Level
+    {
+        get => _level;
+        set
+        {
+            if (!SetProperty(ref _level, value)) return;
+            OnPropertyChanged(nameof(Description));
+            _ = SaveAsync();
+            Sound.Play(Cue.Deal);
+        }
+    }
+
+    public string Description => Level switch
+    {
+        JuiceLevel.Reduced => "Still cards and instant changes.",
+        JuiceLevel.Standard => "A light touch, a little sparkle and a quick shuffle.",
+        JuiceLevel.Unrestrained => "Big springs, swirling cards and showers of light.",
+        _ => "The deck has achieved sentience. Expect mayhem. Ctrl+7 brings you back here.",
+    };
+
+    public bool SoundEnabled
+    {
+        get => _soundEnabled;
+        set
+        {
+            if (!SetProperty(ref _soundEnabled, value)) return;
+            _ = SaveAsync();
+            Sound.Play(Cue.Accept);
+        }
+    }
+
+    public double Volume
+    {
+        get => _volume;
+        set
+        {
+            if (SetProperty(ref _volume, Math.Clamp(Math.Round(value), 0, 100)))
+                _ = SaveAsync();
+        }
+    }
+
+    internal Task Pending => _pending;
+
+    private Task SaveAsync()
+    {
+        // Volume and Juice changes must not turn this session's random draw into a permanent pick.
+        var next = new AppSettings(Motion.Preference, Level, SoundEnabled, (int)Volume, _manual, RandomizeTune);
+        Motion.Configure(next with { Tune = Song.Id });
+        return _pending = WriteAsync(_pending, next);
+    }
+
+    private async Task WriteAsync(Task previous, AppSettings next)
+    {
+        await previous;
+        await _workspace.TryAsync(() => _workspace.Services.Settings.SaveAsync(next, CancellationToken.None));
+    }
 
     public string DataFolder => _workspace.Services.Profile.Directory;
 
@@ -118,7 +213,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
         foreach (var candidate in MotionOptions)
             candidate.IsSelected = ReferenceEquals(candidate, option);
         Motion.Preference = option.Preference;
-        await _workspace.TryAsync(() => _workspace.Services.Settings.SaveAsync(new AppSettings(option.Preference), CancellationToken.None));
+        await SaveAsync();
     }
 
     [RelayCommand]

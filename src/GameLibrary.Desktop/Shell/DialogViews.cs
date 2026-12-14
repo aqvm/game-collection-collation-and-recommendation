@@ -58,6 +58,7 @@ internal sealed class DialogLayer : View<DialogHost>
         {
             if (e.Property != IsVisibleProperty || !IsVisible)
                 return;
+            Sound.Play(Cue.Menu);
             spring.Jump(Motion.IsEnabled ? 0 : 1);
             spring.Target = 1;
             if (Motion.IsEnabled)

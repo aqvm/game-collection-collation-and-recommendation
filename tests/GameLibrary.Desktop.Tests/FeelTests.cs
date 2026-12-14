@@ -168,6 +168,8 @@ public sealed class FeelTests : IDisposable
         Assert.True(celebration.IsPlaying);
         Assert.Equal(motion == MotionPreference.Full, celebration.PiecesInTheAir > 0);
         Assert.False(celebration.IsHitTestVisible);
+        Assert.Equal(motion == MotionPreference.Full, celebration.Spin(celebration.Centre));
+        Assert.False(celebration.Spin(new Point(0, 0)));
         for (var frame = 0; frame < 12; frame++)
             await session.SettleAsync();
         await session.CaptureAsync(motion == MotionPreference.Full ? "24-finished" : "25-finished-reduced");

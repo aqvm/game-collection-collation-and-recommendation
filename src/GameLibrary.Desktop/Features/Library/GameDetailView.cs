@@ -118,7 +118,7 @@ internal sealed class GameDetailView : View<GameDetailViewModel>
             {
                 ItemsPanel = new FuncTemplate<Panel?>(() => new StackPanel { Spacing = 2 }),
                 ItemTemplate = Ui.Template<RelatedGameViewModel>(item => Ui.Columns("*,Auto,Auto",
-                    new Button { Content = Ui.Text(item.Description, "wrap"), Command = item.Open, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(Space.S, 4) }.Styled("ghost"),
+                    new Button { Content = Ui.Text(item.Description, "wrap"), Command = item.Open, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(Space.S, 4) }.Styled("ghost").Named("RelatedGame"),
                     Ui.IconButton(Icons.Close, "Remove this relationship", item.Remove, classes: "ghost"))),
             }.Bound(ItemsControl.ItemsSourceProperty, B(vm => vm.Related)).VisibleWhen((GameDetailViewModel vm) => vm.HasRelated),
             Ui.Row(Space.S,
@@ -166,6 +166,7 @@ internal sealed class GameDetailView : View<GameDetailViewModel>
     /// <summary>The cover has arrived: it thumps into place.</summary>
     public void Land()
     {
+        Sound.Play(Cue.Land);
         _tilt.Knock(1.5);
         var accent = ViewModel?.Accent is { } argb ? Color.FromUInt32(argb) : Palette.AccentHover;
         SparkLayer.From(_surface, new Rect(_surface.Bounds.Size), Impact.Grand, Palette.Lighter(accent));

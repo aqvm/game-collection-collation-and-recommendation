@@ -5,6 +5,7 @@
     <RootNamespace>GameLibrary.Desktop</RootNamespace>
     <Description>The Game Library desktop application.</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Design/Library.ico</ApplicationIcon>
     <Version>0.2.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
@@ -25,5 +26,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="GameLibrary.Desktop.Tests" />
+    <AvaloniaResource Include="Design/Library.png" />
   </ItemGroup>
 </Project>

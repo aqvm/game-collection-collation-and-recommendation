@@ -47,6 +47,8 @@ internal sealed class NavigationMarker : Border
     /// <summary>Where the marker is drawn, measured down the sidebar.</summary>
     internal double Top => _y.Value;
 
+    internal bool IsSettled => _y.IsSettled;
+
     private void Follow()
     {
         if (_items.FirstOrDefault(item => item.IsSelected) is not { } current

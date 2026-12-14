@@ -29,8 +29,14 @@ internal sealed class Tilt
     private readonly Spring _appear = new(Feel.Playful, 1);
     private readonly Spring _awayX = new(Feel.Settling, precision: 0.1);
     private readonly Spring _awayY = new(Feel.Settling, precision: 0.1);
+    private readonly Spring _pushX = new(Feel.Settling, precision: 0.05);
+    private readonly Spring _pushY = new(Feel.Settling, precision: 0.05);
+    private readonly Spring _roll = new(Feel.Playful);
+    private readonly Spring _shine = new(Feel.Responsive);
+    private double _rotation;
     private int _deal;
     private bool _dealing;
+    private readonly Tactile.Shake _shake = new();
     private readonly SpringDriver _driver;
 
     public Tilt(Control surface, CornerRadius corners)
@@ -44,10 +50,15 @@ internal sealed class Tilt
             GradientStops = { new GradientStop(Color.FromArgb(62, 255, 255, 255), 0), new GradientStop(Color.FromArgb(0, 255, 255, 255), 1) },
         };
         Light = new Border { Background = _light, CornerRadius = corners, IsHitTestVisible = false, Opacity = 0 };
-        _driver = new SpringDriver(surface, Show, _x, _y, _lift, _press, _appear, _awayX, _awayY);
+        _driver = new SpringDriver(surface, Show, _x, _y, _lift, _press, _appear, _awayX, _awayY, _pushX, _pushY, _roll, _shine);
 
         surface.PointerEntered += (_, e) => Follow(e);
-        surface.PointerMoved += (_, e) => Follow(e);
+        surface.PointerMoved += (_, e) =>
+        {
+            Follow(e);
+            if (e.GetCurrentPoint(surface).Properties.IsLeftButtonPressed) _shake.Track(surface, e.GetPosition(surface));
+            else _shake.Reset();
+        };
         surface.PointerExited += (_, _) => Rest();
         surface.PointerCaptureLost += (_, _) => Press(false);
         surface.AddHandler(InputElement.PointerPressedEvent, (_, _) => Press(true), handledEventsToo: true);
@@ -112,9 +123,41 @@ internal sealed class Tilt
     public void Still()
     {
         _deal++;
+        _rotation = 0;
+        _pushX.Jump(0);
+        _pushY.Jump(0);
+        _roll.Jump(0);
+        _shine.Jump(0);
         _appear.Jump(1);
         _awayX.Jump(0);
         _awayY.Jump(0);
+        Show();
+    }
+
+    public void Approach(Vector distance, double proximity)
+    {
+        if (proximity == 0 && _shine.Target == 0 && _pushX.Target == 0 && _pushY.Target == 0) return;
+        var direction = distance / Math.Max(1, distance.Length);
+        _shine.Target = proximity * 0.48;
+        _pushX.Target = direction.X * proximity * 8;
+        _pushY.Target = direction.Y * proximity * 8;
+        _driver.Wake();
+    }
+
+    public void Rock(double speed)
+    {
+        if (!Motion.IsEnabled) return;
+        _roll.Kick(Math.Clamp(speed, -6, 6));
+        _shine.Kick(8);
+        _driver.Wake();
+    }
+
+    public void Pose(Vector offset, double angle, double scale)
+    {
+        _awayX.Jump(offset.X);
+        _awayY.Jump(offset.Y);
+        _rotation = angle;
+        _appear.Jump(scale);
         Show();
     }
 
@@ -159,7 +202,7 @@ internal sealed class Tilt
 
     private void Show()
     {
-        Light.Opacity = Math.Clamp(_lift.Value, 0, 1);
+        Light.Opacity = Math.Clamp(_lift.Value + _shine.Value, 0, 1);
         var at = new RelativePoint(0.5 + _x.Value / 2, 0.5 + _y.Value / 2, RelativeUnit.Relative);
         (_light.Center, _light.GradientOrigin) = (at, at);
         // Opacity is left alone unless a deal is under way, because others may fade the surface too.
@@ -169,8 +212,9 @@ internal sealed class Tilt
         var size = _press.Value * (0.7 + 0.3 * _appear.Value);
         _transform.Matrix = Motion.IsEnabled
             ? Matrix.CreateScale(size, size)
-                * new Rotate3DTransform(-_y.Value * Degrees, _x.Value * Degrees, 0, 0, 0, 0, Depth).Value
-                * Matrix.CreateTranslation(_awayX.Value, _awayY.Value - LiftedBy * _lift.Value)
+                * new Rotate3DTransform((-_y.Value + _pushY.Value / 16) * Degrees * Motion.Energy, (_x.Value - _pushX.Value / 16) * Degrees * Motion.Energy, 0, 0, 0, 0, Depth).Value
+                * Matrix.CreateRotation(_rotation + Math.Clamp(_roll.Value, -0.32, 0.32) * Motion.Energy)
+                * Matrix.CreateTranslation(_awayX.Value + _pushX.Value * Motion.Energy, _awayY.Value + (_pushY.Value - LiftedBy * _lift.Value) * Motion.Energy)
             : Matrix.Identity;
     }
 }

@@ -28,6 +28,7 @@ internal sealed class Workspace
         View = services.Library.Current;
         services.Library.Changed += view =>
         {
+            Changing?.Invoke(View, view);
             View = view;
             ViewChanged?.Invoke(view);
         };
@@ -42,6 +43,8 @@ internal sealed class Workspace
     public Notifications Notifications { get; }
 
     public DialogHost Dialogs { get; }
+
+    public event Action<LibraryView, LibraryView>? Changing;
 
     public event Action<LibraryView>? ViewChanged;
 
@@ -127,7 +130,10 @@ internal sealed class Workspace
         var toast = Notifications.Show(change.Description, ToastKind.Success, () => UndoAsync(change));
         _undo.Add((change, toast));
         if (_undo.Count > UndoDepth)
+        {
+            _undo[0].Toast?.ForgetUndo();
             _undo.RemoveAt(0);
+        }
     }
 
     private async Task UndoAsync(Change change)
@@ -161,41 +167,57 @@ internal sealed partial class ToastViewModel(string message, ToastKind kind, Fun
 
     public ToastKind Kind { get; } = kind;
 
-    public bool CanUndo => undo is not null;
+    private Func<Task>? _undo = undo;
+    public bool CanUndo => _undo is not null;
+
+    public void ForgetUndo()
+    {
+        _undo = null;
+        OnPropertyChanged(nameof(CanUndo));
+    }
 
     [RelayCommand]
-    private Task Undo() => undo?.Invoke() ?? Task.CompletedTask;
+    private Task Undo() => _undo?.Invoke() ?? Task.CompletedTask;
 
     [RelayCommand]
     private void Dismiss() => dismiss(this);
 }
 
-/// <summary>Short-lived notifications. A few at most are shown; each leaves on its own.</summary>
-internal sealed class Notifications
+/// <summary>Session history, newest first. Only the badge is live while the flyout is closed.</summary>
+internal sealed class Notifications : ObservableObject
 {
-    private const int Visible = 3;
-
+    internal const int Capacity = 50;
+    private int _unread;
+    public int Unread { get => _unread; private set => SetProperty(ref _unread, value); }
     public ObservableCollection<ToastViewModel> Items { get; } = [];
+    public bool IsOpen { get; private set; }
 
-    /// <summary>How long toasts stay; tests set this to zero to keep them until dismissed.</summary>
-    public TimeSpan Lifetime { get; set; } = TimeSpan.FromSeconds(7);
+    public void SetOpen(bool open)
+    {
+        IsOpen = open;
+        if (open) Unread = 0;
+    }
 
     public ToastViewModel Show(string message, ToastKind kind = ToastKind.Info, Func<Task>? undo = null)
     {
         var toast = new ToastViewModel(message, kind, undo, Dismiss);
-        Items.Add(toast);
-        while (Items.Count > Visible)
-            Items.RemoveAt(0);
-        if (Lifetime > TimeSpan.Zero)
-            _ = ExpireAsync(toast, kind == ToastKind.Error ? Lifetime * 1.6 : Lifetime);
+        Items.Insert(0, toast);
+        if (Items.Count > Capacity) Items.RemoveAt(Capacity);
+        if (!IsOpen) Unread = Math.Min(Items.Count, Unread + 1);
         return toast;
     }
 
-    public void Dismiss(ToastViewModel toast) => Items.Remove(toast);
-
-    private async Task ExpireAsync(ToastViewModel toast, TimeSpan after)
+    public void Dismiss(ToastViewModel toast)
     {
-        await Task.Delay(after);
-        Dismiss(toast);
+        var index = Items.IndexOf(toast);
+        if (index < 0) return;
+        Items.RemoveAt(index);
+        if (index < Unread) Unread--;
+    }
+
+    public void Clear()
+    {
+        Items.Clear();
+        Unread = 0;
     }
 }

@@ -36,6 +36,11 @@ internal static class Touch
             return;
         _installed = true;
 
+        var song = new HoverSong();
+        InputElement.PointerMovedEvent.AddClassHandler<TopLevel>((_, e) =>
+            song.Move(e.Source as Visual, e.GetPosition(null), e.GetCurrentPoint(null).Properties.IsLeftButtonPressed), RoutingStrategies.Tunnel, handledEventsToo: true);
+        InputElement.PointerExitedEvent.AddClassHandler<TopLevel>((_, _) => song.Enter(null));
+
         InputElement.PointerEnteredEvent.AddClassHandler<Button>((button, _) => For(button)?.Hover(true));
         InputElement.PointerExitedEvent.AddClassHandler<Button>((button, _) => For(button)?.Hover(false));
         InputElement.PointerPressedEvent.AddClassHandler<Button>((button, e) =>
@@ -55,7 +60,10 @@ internal static class Touch
         ComboBox.IsDropDownOpenProperty.Changed.AddClassHandler<ComboBox>((box, e) =>
         {
             if (e.NewValue is true)
+            {
+                Sound.Play(Cue.Menu);
                 For(box)?.Knock(0.5);
+            }
         });
 
         InputElement.PointerEnteredEvent.AddClassHandler<Slider>((slider, _) => SliderTouch.For(slider).Hover(true));
@@ -80,9 +88,12 @@ internal static class Touch
     {
         if (!ReferenceEquals(e.Source, button) || For(button) is not { } body)
             return;
+        ButtonSounds.Play(button);
         var name = NameOf(button);
         _lastClick = name.Length > 0 ? (name, Environment.TickCount64) : null;
         var (impact, color) = Throws(button);
+        if (impact == Impact.Crunch) Sound.Play(Cue.Snap);
+        if (impact == Impact.Juice) Sound.Play(Cue.Splash);
         SparkLayer.At(button, body.TakePressedAt() ?? button.Bounds.WithX(0).WithY(0).Center, impact, button.GetValue(ColorProperty) ?? color);
         body.Click();
     }
@@ -101,6 +112,7 @@ internal static class Touch
         if (!e.GetCurrentPoint(item).Properties.IsLeftButtonPressed
             || (e.Source as Visual)?.GetSelfAndVisualAncestors().TakeWhile(visual => visual != item).Any(visual => visual is Button || visual.GetValue(IsStillProperty)) != false)
             return;
+        Sound.Play(item.DataContext is Features.Backlog.BacklogRowViewModel ? Cue.Row : Cue.Pick);
         For(item)?.Press(e.GetPosition(item));
         SparkLayer.At(item, e.GetPosition(item), Impact.Soft, Palette.AccentHover);
     }
@@ -109,11 +121,11 @@ internal static class Touch
 
     private static (Impact Impact, Color Color) Throws(Button button) => button.Classes switch
     {
-        var classes when classes.Contains("primary") => (Impact.Firm, Palette.AccentHover),
+        var classes when classes.Contains("primary") => (Impact.Juice, Palette.AccentHover),
         var classes when classes.Contains("danger") => (Impact.Firm, Palette.Danger),
-        var classes when classes.Contains("chip") => (Impact.Firm, Palette.AccentHover),
-        _ when button is CheckBox or RadioButton => (Impact.Firm, Palette.AccentHover),
-        var classes when classes.Contains("nav") => (Impact.Soft, Palette.AccentHover),
+        var classes when classes.Contains("chip") => (Impact.Crunch, Palette.AccentHover),
+        _ when button is CheckBox or RadioButton => (Impact.Crunch, Palette.AccentHover),
+        var classes when classes.Contains("nav") => (Impact.Crunch, Palette.AccentHover),
         _ => (Impact.Soft, Palette.TextMuted),
     };
 }
@@ -125,7 +137,8 @@ internal sealed class TouchBody
     private readonly Control _owner;
     private readonly MatrixTransform _transform = new();
     private readonly RotateTransform _turn = new();
-    private readonly Spring _size = new(Feel.Snappy, 1);
+    private readonly Spring _size;
+    private readonly Spring _squash = new(new Feel(440, 21));
     private readonly Spring _x = new(Feel.Snappy);
     private readonly Spring _y = new(Feel.Snappy);
     private readonly Spring _twist = new(Feel.Playful, precision: 0.05);
@@ -137,13 +150,17 @@ internal sealed class TouchBody
     public TouchBody(Control owner)
     {
         _owner = owner;
-        _driver = new SpringDriver(owner, Show, _size, _x, _y, _twist);
+        _size = new Spring(Snaps ? new Feel(1550, 55) : Feel.Snappy, 1);
+        _driver = new SpringDriver(owner, Show, _size, _x, _y, _twist, _squash);
     }
 
     internal double Size => _size.Value;
 
     /// <summary>What is moved. A checkbox has no part that can move without its place to click moving too, so it only grows.</summary>
     private Control Part => _owner is CheckBox or RadioButton or ComboBox ? _owner : _owner.GetVisualDescendants().OfType<ContentPresenter>().FirstOrDefault(part => part.Name == "PART_ContentPresenter") ?? _owner;
+
+    private bool Snaps => _owner is CheckBox or RadioButton || _owner.Classes.Contains("nav") || _owner.Classes.Contains("chip");
+    private bool Soft => _owner.Classes.Contains("primary") || _owner is ListBoxItem or ComboBox;
 
     private bool CanShrink => _owner is not (CheckBox or RadioButton or ComboBox);
 
@@ -195,7 +212,7 @@ internal sealed class TouchBody
         _held = false;
         (_x.Target, _y.Target) = (0, 0);
         Settle();
-        Knock(1);
+        Knock(Snaps ? 0.68 : 1);
         if (Motion.IsEnabled)
         {
             foreach (var icon in _owner.GetVisualDescendants().OfType<PathIcon>().Take(1))
@@ -208,12 +225,14 @@ internal sealed class TouchBody
     {
         if (!Motion.IsEnabled)
             return;
-        _size.Kick(Pixels(10, 0.14) * 26 * strength);
+        if (Soft) _squash.Kick(-4.5 * strength);
+        _size.Kick(Pixels(10, 0.14) * 26 * strength * Motion.Energy);
         _driver.Wake();
     }
 
     private void Settle()
     {
+        _squash.Target = Motion.IsEnabled && Soft && _held ? 0.16 : 0;
         _size.Target = !Motion.IsEnabled ? 1
             : _held && CanShrink ? 1 - Pixels(9, 0.14)
             : _hovered ? 1 + Pixels(4, 0.08)
@@ -227,7 +246,9 @@ internal sealed class TouchBody
         if (part.RenderTransform != _transform)
             part.RenderTransform = _transform;
         _turn.Angle = _twist.Value;
-        _transform.Matrix = Matrix.CreateScale(_size.Value, _size.Value) * new Rotate3DTransform(-_y.Value, _x.Value, 0, 0, 0, 0, Depth).Value;
+        var squash = Math.Clamp(_squash.Value, -0.16, 0.18);
+        var width = _size.Value * (1 + squash * Pixels(45, 0.6));
+        _transform.Matrix = Matrix.CreateScale(width, _size.Value * (1 - squash)) * new Rotate3DTransform(-_y.Value, _x.Value, 0, 0, 0, 0, Depth).Value;
     }
 }
 
@@ -239,15 +260,19 @@ internal sealed class SliderTouch
 
     private readonly Slider _slider;
     private readonly ScaleTransform _transform = new();
+    private readonly Spring _stretch = new(new Feel(360, 21));
+    internal double Stretch => _stretch.Value;
     private readonly Spring _size = new(Feel.Snappy, 1);
     private readonly SpringDriver _driver;
     private bool _hovered;
     private bool _held;
 
+    private long _lastMove;
+
     private SliderTouch(Slider slider)
     {
         _slider = slider;
-        _driver = new SpringDriver(slider, Show, _size);
+        _driver = new SpringDriver(slider, Show, _size, _stretch);
     }
 
     internal double Size => _size.Value;
@@ -267,25 +292,45 @@ internal sealed class SliderTouch
         if (_held == held)
             return;
         _held = held;
+        if (held) _lastMove = Environment.TickCount64;
         Settle();
     }
 
     public void Moved(double from, double to)
     {
         // Only the person's own movement is felt, not a value that arrives from elsewhere.
-        if (!Motion.IsEnabled || !(_held || _slider.IsPointerOver || _slider.IsKeyboardFocusWithin) || _slider.Maximum <= _slider.Minimum)
+        if (!(_held || _slider.IsPointerOver || _slider.IsKeyboardFocusWithin) || _slider.Maximum <= _slider.Minimum)
             return;
         double Tick(double value) => Math.Floor((value - _slider.Minimum) / (_slider.Maximum - _slider.Minimum) * Ticks);
-        if (to <= _slider.Minimum || to >= _slider.Maximum)
+        var end = to <= _slider.Minimum || to >= _slider.Maximum;
+        var now = Environment.TickCount64;
+        var speed = Math.Abs(to - from) / (_slider.Maximum - _slider.Minimum) * 1000 / Math.Clamp(now - _lastMove, 8, 100);
+        _lastMove = now;
+        if (end || Tick(from) != Tick(to)) Sound.Play(end ? to <= _slider.Minimum ? Cue.LowEdge : Cue.HighEdge : Cue.Tick, (int)Tick(to));
+        if (!Motion.IsEnabled) return;
+        if (end)
         {
-            _size.Kick(14);
-            if (Thumb is { } thumb)
-                SparkLayer.At(thumb, thumb.Bounds.WithX(0).WithY(0).Center, Impact.Firm, Palette.AccentHover);
+            Sound.Play(Cue.Splash);
+            _stretch.Jump(-Math.Min(0.54, 0.29 + speed * 0.085));
+            _stretch.Target = 0;
+            _stretch.Kick(3);
+            _size.Kick(4);
+            var high = to >= _slider.Maximum;
+            var inset = (Thumb?.Bounds.Width ?? 20) / 2;
+            var at = new Point(high ? _slider.Bounds.Width - inset : inset, _slider.Bounds.Height / 2);
+            SparkLayer.At(_slider, at, Impact.Juice, high ? Color.Parse("#FF875A") : Color.Parse("#59D9ED"));
         }
-        else if (Tick(from) != Tick(to))
+        else
         {
-            _size.Kick(5);
+            if (_held)
+            {
+                var elongation = Math.Min(1.12, Math.Sqrt(speed) * 0.39 * Math.Sqrt(Motion.Energy));
+                _stretch.Jump(Math.Max(elongation, _stretch.Value * 0.84));
+                _stretch.Target = 0;
+            }
+            if (Tick(from) != Tick(to)) _size.Kick(3);
         }
+        Show();
         _driver.Wake();
     }
 
@@ -297,8 +342,11 @@ internal sealed class SliderTouch
 
     private void Show()
     {
-        (_transform.ScaleX, _transform.ScaleY) = (_size.Value, _size.Value);
-        if (Thumb is { } thumb && thumb.RenderTransform != _transform)
-            thumb.RenderTransform = _transform;
+        var strain = Math.Clamp(_stretch.Value, -0.55, 1.15);
+        _transform.ScaleX = _size.Value * (1 + strain);
+        _transform.ScaleY = _size.Value / Math.Sqrt(1 + strain);
+        // Deform the painted part, leaving the draggable thumb and its track at their real sizes.
+        if (Thumb is { } thumb && thumb.GetVisualChildren().FirstOrDefault() is Control face && face.RenderTransform != _transform)
+            face.RenderTransform = _transform;
     }
 }

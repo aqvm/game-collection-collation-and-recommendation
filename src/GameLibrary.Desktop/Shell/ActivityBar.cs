@@ -7,6 +7,7 @@ using Avalonia.Media;
 using GameLibrary.Desktop.Design;
 using GameLibrary.Desktop.Features;
 using GameLibrary.Desktop.Markup;
+using GameLibrary.Desktop.Tactile;
 
 namespace GameLibrary.Desktop.Shell;
 
@@ -15,7 +16,7 @@ internal sealed class ActivityBar : View<ActivityViewModel>
 {
     private static Avalonia.Data.BindingBase Item<TValue>(System.Linq.Expressions.Expression<Func<ActivityItemViewModel, TValue>> path) => Bindings.Of(path);
 
-    public ActivityBar()
+    public ActivityBar(Notifications notifications)
     {
         // The current activity's controls bind to the activity itself, so nothing binds through a missing one.
         var progress = new ProgressBar { Width = 120, Minimum = 0, Maximum = 100, VerticalAlignment = VerticalAlignment.Center }
@@ -50,7 +51,7 @@ internal sealed class ActivityBar : View<ActivityViewModel>
 
         var flyout = new Flyout
         {
-            Placement = PlacementMode.TopEdgeAlignedRight,
+            Placement = PlacementMode.BottomEdgeAlignedRight,
             Content = new Border
             {
                 Width = 380,
@@ -73,9 +74,77 @@ internal sealed class ActivityBar : View<ActivityViewModel>
             Height = 40,
             Background = Palette.Brush(Palette.Canvas),
             BorderBrush = Palette.Brush(Palette.Divider),
-            BorderThickness = new Thickness(0, 1, 0, 0),
+            BorderThickness = new Thickness(0, 0, 0, 1),
             Padding = new Thickness(Space.XL, 0, Space.M, 0),
-            Child = Ui.Columns("*,Auto", new Panel { Children = { current, idle }, VerticalAlignment = VerticalAlignment.Center }, historyButton),
+            Child = Ui.Columns("*,Auto", new Panel { Children = { current, idle }, VerticalAlignment = VerticalAlignment.Center, ClipToBounds = true }, Ui.Row(Space.XS, historyButton, Inbox(notifications))),
         }.Named("ActivityBar");
+    }
+
+    private static Button Inbox(Notifications queue)
+    {
+        var button = Ui.IconButton(Icons.Bell, "Notifications", classes: "ghost").Named("Notifications");
+        var badge = Ui.Text("", "caption", "strong").Also(text => text.Foreground = Palette.Brush(Palette.AccentText));
+        var dot = new Border
+        {
+            Child = badge,
+            Background = Palette.Brush(Palette.Accent),
+            Padding = new Thickness(5, 0),
+            CornerRadius = Radius.Pill,
+            VerticalAlignment = VerticalAlignment.Center,
+            IsVisible = false,
+        };
+        button.Content = Ui.Row(Space.XS, Icons.Glyph(Icons.Bell, 16), dot);
+        button.Width = 64;
+        var list = new ItemsControl
+        {
+            ItemsPanel = new FuncTemplate<Panel?>(() => new StackPanel { Spacing = Space.S }),
+            ItemTemplate = Ui.Template<ToastViewModel>(MainWindow.Toast),
+        }.Named("NotificationList");
+        var clear = Ui.Button("Clear all", classes: ["ghost", "small"]).Named("ClearNotifications");
+        clear.Click += (_, _) => queue.Clear();
+        var empty = Ui.Text("You're all caught up.", "muted");
+        var scroll = new ScrollViewer { MaxHeight = 360, Content = list };
+        var flyout = new Flyout
+        {
+            Placement = PlacementMode.BottomEdgeAlignedRight,
+            Content = Ui.Column(Space.M, Ui.Columns("*,Auto", Parts.Overline("Notifications"), clear), empty, scroll)
+                .Also(panel => panel.Width = 400),
+        };
+        void Update()
+        {
+            empty.IsVisible = queue.Items.Count == 0;
+            clear.IsVisible = scroll.IsVisible = !empty.IsVisible;
+        }
+        void Badge()
+        {
+            dot.IsVisible = queue.Unread > 0;
+            badge.Text = queue.Unread.ToString(System.Globalization.CultureInfo.CurrentCulture);
+            button.Labelled(queue.Unread == 0 ? "Notifications" : $"Notifications, {queue.Unread} unread");
+        }
+        Badge();
+        queue.PropertyChanged += (_, _) => Badge();
+        queue.Items.CollectionChanged += (_, change) =>
+        {
+            if (queue.IsOpen) Update();
+            else if (change.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add)
+            {
+                Touch.For(button)?.Knock(0.85);
+                Sound.Play(queue.Items[0].Kind == ToastKind.Error ? Cue.Warning : Cue.Notify);
+            }
+        };
+        flyout.Opening += (_, _) =>
+        {
+            queue.SetOpen(true);
+            list.ItemsSource = queue.Items;
+            scroll.Offset = default;
+            Update();
+        };
+        flyout.Closed += (_, _) =>
+        {
+            queue.SetOpen(false);
+            list.ItemsSource = null;
+        };
+        button.Flyout = flyout;
+        return button;
     }
 }

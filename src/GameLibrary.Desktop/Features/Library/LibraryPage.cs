@@ -15,7 +15,7 @@ using GameLibrary.Domain;
 namespace GameLibrary.Desktop.Features.Library;
 
 /// <summary>The library page: header and filters, the cover grid, and the selection's detail pane.</summary>
-internal sealed class LibraryPage : View<LibraryViewModel>
+internal sealed partial class LibraryPage : View<LibraryViewModel>
 {
     private const double CardWidth = 228;
     private const double CardText = 64;
@@ -28,7 +28,7 @@ internal sealed class LibraryPage : View<LibraryViewModel>
 
     /// <summary>Where each card on screen was drawn before the list changed, so it can glide from there.</summary>
     private Dictionary<GameId, Point> _before = [];
-    private Point? _dealFrom;
+    private bool _dealing;
 
     private readonly ItemsRepeater _grid;
     private readonly ScrollViewer _scroller;
@@ -52,12 +52,7 @@ internal sealed class LibraryPage : View<LibraryViewModel>
 
         var shuffle = Ui.IconButton(Icons.Shuffle, "Shuffle the library", classes: "subtle").Named("Shuffle")
             .Bound(Button.CommandProperty, B(vm => vm.ShuffleCommand));
-        // Raised before the command runs: the cards are dealt from the button, and from the top of the list.
-        shuffle.Click += (_, _) =>
-        {
-            _dealFrom = shuffle.TranslatePoint(shuffle.Bounds.WithX(0).WithY(0).Center, _scroller!);
-            _scroller!.Offset = default;
-        };
+
 
         var header = Parts.Header("Library", Ui.Text(null, "caption").Bound(TextBlock.TextProperty, B(vm => vm.Summary)), _search, sort, shuffle);
 
@@ -104,7 +99,13 @@ internal sealed class LibraryPage : View<LibraryViewModel>
         _grid.ContextRequested += OnContextRequested;
         _grid.ElementPrepared += (_, e) => (e.Element.Width, e.Element.Height) = (_cardSize.Width, _cardSize.Height);
         // A card leaving the screen is given to another game, which must not inherit its journey.
-        _grid.ElementClearing += (_, e) => (e.Element as GameCardView)?.Tilt.Still();
+        _grid.ElementClearing += (_, e) =>
+        {
+            if (e.Element is not GameCardView card) return;
+            card.ShowPrevious(null);
+            card.ResetWind();
+            card.Tilt.Still();
+        };
         _grid.PropertyChanged += (_, e) =>
         {
             if (e.Property == ItemsRepeater.ItemsSourceProperty)
@@ -167,7 +168,8 @@ internal sealed class LibraryPage : View<LibraryViewModel>
             },
         }.Named("DetailPane");
 
-        Content = Ui.Columns("*,Auto", main, _pane);
+        Content = new Panel { Children = { _glow, Ui.Columns("*,Auto", main, _pane) } };
+        InstallReactions();
     }
 
     /// <summary>
@@ -233,7 +235,9 @@ internal sealed class LibraryPage : View<LibraryViewModel>
             vm.PropertyChanged += OnViewModelChanged;
             vm.PropertyChanging += OnViewModelChanging;
             _watched = vm;
+            vm.Shuffling += Gather;
         }
+        Illuminate();
         Post(Rearrange);
     }
 
@@ -244,10 +248,12 @@ internal sealed class LibraryPage : View<LibraryViewModel>
             top.KeyDown -= OnWindowKeyDown;
         if (_watched is { } vm)
         {
+            vm.Shuffling -= Gather;
             vm.PropertyChanged -= OnViewModelChanged;
             vm.PropertyChanging -= OnViewModelChanging;
         }
         _watched = null;
+        _shuffle.Stop();
     }
 
     private void OnViewModelChanging(object? sender, System.ComponentModel.PropertyChangingEventArgs e)
@@ -272,16 +278,30 @@ internal sealed class LibraryPage : View<LibraryViewModel>
     /// <summary>The list changed: cards still on screen glide to their new places, and new ones are dealt in.</summary>
     private void Rearrange()
     {
-        var (before, from) = (_before, _dealFrom);
-        (_before, _dealFrom) = ([], null);
+        var (before, dealing) = (_before, _dealing);
+        (_before, _dealing) = ([], false);
         if (!Motion.IsEnabled || !this.IsAttachedToVisualTree() || _scroller is null)
             return;
+        if (_shuffle.IsPlaying)
+        {
+            _shuffle.Stop();
+            foreach (var card in Cards())
+            {
+                card.View.ShowPrevious(null);
+                card.View.Tilt.Still();
+            }
+        }
         _scroller.UpdateLayout();
+        if (dealing)
+        {
+            Riffle();
+            return;
+        }
         var dealt = 0;
         foreach (var (view, game, place) in Cards().OrderBy(card => card.Place.Y).ThenBy(card => card.Place.X).ToList())
         {
             if (!before.TryGetValue(game, out var was))
-                view.Tilt.Deal(TimeSpan.FromMilliseconds(Math.Min(18 * dealt++, 400)), from is { } hand ? hand - new Rect(place, view.Bounds.Size).Center : new Vector(0, 40));
+                view.Tilt.Deal(TimeSpan.FromMilliseconds(Math.Min(18 * dealt++, 400)), new Vector(0, 40));
             else if ((Vector)(was - place) is { Length: > 0.5 } away)
                 view.Tilt.GlideFrom(away);
         }
@@ -289,6 +309,8 @@ internal sealed class LibraryPage : View<LibraryViewModel>
 
     private void OnViewModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(LibraryViewModel.Detail) or nameof(LibraryViewModel.InPurgatory)) Illuminate();
+        if (e.PropertyName == nameof(LibraryViewModel.Bulk) && ViewModel?.HasBulk == true) Wave();
         if (e.PropertyName == nameof(LibraryViewModel.FocusIndex) && ViewModel is { FocusIndex: >= 0 } vm)
             Post(() => BringIntoView(vm.FocusIndex));
     }
@@ -346,6 +368,7 @@ internal sealed class LibraryPage : View<LibraryViewModel>
         };
         if (delta is { } move)
         {
+            Sound.Play(Cue.Pick);
             BringIntoView(vm.Move(move, extend));
             e.Handled = true;
         }
@@ -411,6 +434,7 @@ internal sealed class LibraryPage : View<LibraryViewModel>
         _scroller.Focus();
         if (!point.Properties.IsLeftButtonPressed || (e.Source as Visual)?.FindAncestorOfType<GameCardView>(includeSelf: true) is not { } view)
             return;
+        Ripple(view);
         SparkLayer.At(view, e.GetPosition(view), Impact.Firm, card.Accent is { } argb ? Palette.Lighter(Color.FromUInt32(argb)) : Palette.AccentHover);
         if (vm.Detail is { } detail && detail.Id != shown)
             FlyToPane(view);
@@ -432,6 +456,13 @@ internal sealed class LibraryPage : View<LibraryViewModel>
     {
         if (ViewModel is not { } vm || CardAt(e.Source) is null)
             return;
+        var menu = Actions(vm);
+        menu.Open(e.Source as Control ?? this);
+        e.Handled = true;
+    }
+
+    internal static ContextMenu Actions(LibraryViewModel vm)
+    {
         var menu = new ContextMenu();
         if (vm.Detail is { } detail)
         {
@@ -471,8 +502,8 @@ internal sealed class LibraryPage : View<LibraryViewModel>
             }
         }
 
-        menu.Open(e.Source as Control ?? this);
-        e.Handled = true;
+        MenuFeedback.Dress(menu);
+        return menu;
     }
 
     private static MenuItem LifecycleMenu(IReadOnlyList<LifecycleOption> options)

@@ -205,10 +205,13 @@ internal sealed partial class LibraryViewModel : ObservableObject
         Refresh();
     }
 
+    public event Action? Shuffling;
+
     /// <summary>Puts the games in an order nobody chose. Choosing any other order ends it.</summary>
     [RelayCommand]
     private void Shuffle()
     {
+        Shuffling?.Invoke();
         _shuffle++;
         if (Sort == SortOption.Shuffled)
             Refresh();

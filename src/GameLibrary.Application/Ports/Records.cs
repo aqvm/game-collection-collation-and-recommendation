@@ -52,7 +52,17 @@ public sealed record SyncRun(string Platform, DateTimeOffset StartedAt, DateTime
 
 public enum MotionPreference { System, Reduced, Full }
 
-public sealed record AppSettings(MotionPreference Motion)
+public enum JuiceLevel { Reduced, Standard, Unrestrained, Deranged }
+
+public enum HoverTune
+{
+    Canon, Toccata, ClairDeLune, Elise, MountainKing, Nachtmusik, Off,
+    OdeToJoy, Jupiter, Fifth, Spring, Morning, Largo, CanCan, Danube, Turkish, Lullaby,
+    Bridal, SwanLake, Habanera, Forty, Tell, JoyWorld, Jingle, Carol, Deck, Silent,
+    Greensleeves, Grace, Auld, Saints, Scarborough, Korobeiniki, Frere, Birthday, Cucaracha, Wellerman,
+}
+
+public sealed record AppSettings(MotionPreference Motion, JuiceLevel Juice = JuiceLevel.Deranged, bool Sound = true, int Volume = 28, HoverTune Tune = HoverTune.Canon, bool RandomizeTune = true)
 {
     public static AppSettings Default { get; } = new(MotionPreference.System);
 }

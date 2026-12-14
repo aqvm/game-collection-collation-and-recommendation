@@ -14,14 +14,16 @@ internal sealed class RowMotion
     private readonly ScaleTransform _size = new();
     private readonly Spring _y = new(Feel.Settling, precision: 0.1);
     private readonly Spring _lift = new(Feel.Playful);
+    private readonly Spring _lag = new(new Feel(430, 30), precision: 0.01);
+    private readonly RotateTransform _sway = new();
     private readonly SpringDriver _driver;
 
     public RowMotion(BacklogRowViewModel row, Border surface)
     {
         (Row, Surface) = (row, surface);
         surface.CornerRadius = Radius.Medium;
-        surface.RenderTransform = new TransformGroup { Children = { _size, _place } };
-        _driver = new SpringDriver(surface, Show, _y, _lift);
+        surface.RenderTransform = new TransformGroup { Children = { _size, _sway, _place } };
+        _driver = new SpringDriver(surface, Show, _y, _lift, _lag);
     }
 
     public BacklogRowViewModel Row { get; }
@@ -47,6 +49,8 @@ internal sealed class RowMotion
     /// <summary>Follows the hand exactly: a spring here would feel like lag.</summary>
     public void Hold(double offset)
     {
+        if (Motion.IsEnabled)
+            _lag.Kick(Math.Clamp((_y.Value - offset) * 1.4, -50, 50));
         _y.Jump(offset);
         _driver.Wake();
         Show();
@@ -80,7 +84,9 @@ internal sealed class RowMotion
     private void Show()
     {
         _place.Y = _y.Value;
-        _size.ScaleX = _size.ScaleY = Motion.IsEnabled ? 1 + 0.02 * _lift.Value : 1;
+        _sway.Angle = Motion.IsEnabled ? Math.Clamp(_lag.Value, -1.25, 1.25) : 0;
+        _size.ScaleX = Motion.IsEnabled ? 1 + 0.02 * _lift.Value : 1;
+        _size.ScaleY = _size.ScaleX + Math.Abs(_sway.Angle) * 0.055;
         if (IsLifted || !_lift.IsSettled || !_y.IsSettled || Surface.ZIndex == 0)
             return;
         Surface.Background = Brushes.Transparent;
@@ -149,7 +155,9 @@ internal sealed class RowMotions
         var height = held.Surface.Bounds.Height + Gap;
         offset = Math.Clamp(offset, -(_from + 0.4) * height, (_pinned.Count - 1 - _from + 0.4) * height);
         held.Hold(offset);
-        _to = Math.Clamp(_from + (int)Math.Round(offset / height), 0, _pinned.Count - 1);
+        var next = Math.Clamp(_from + (int)Math.Round(offset / height), 0, _pinned.Count - 1);
+        if (_to != next) Sound.Play(Cue.Snap);
+        _to = next;
         for (var index = 0; index < _pinned.Count; index++)
         {
             if (index == _from)

@@ -42,7 +42,7 @@ internal sealed class BacklogPage : View<BacklogViewModel>
             InnerLeftContent = Icons.Glyph(Icons.Search, 14, Palette.Brush(Palette.TextFaint)).Also(icon => icon.Margin = new Thickness(10, 0, 0, 0)),
         }.Labelled("Filter the backlog").Bound(TextBox.TextProperty, B(vm => vm.Filter, Avalonia.Data.BindingMode.TwoWay));
 
-        var removed = new ToggleButton().Styled("chip")
+        var removed = new ToggleButton().Styled("chip").Named("ShowRemoved")
             .Bound(ContentControl.ContentProperty, B(vm => vm.RemovedLabel))
             .Bound(ToggleButton.IsCheckedProperty, B(vm => vm.ShowRemoved, Avalonia.Data.BindingMode.TwoWay))
             .VisibleWhen((BacklogViewModel vm) => vm.HasRemoved);
@@ -83,6 +83,10 @@ internal sealed class BacklogPage : View<BacklogViewModel>
             Setters = { new Setter(ContentPresenter.BackgroundProperty, Brushes.Transparent) },
         });
         _list.KeyDown += OnListKeyDown;
+        _list.SelectionChanged += (_, e) =>
+        {
+            if (_list.IsKeyboardFocusWithin && e.AddedItems.Count > 0) Sound.Play(Cue.Row);
+        };
         _list.AddHandler(PointerCaptureLostEvent, (_, _) => Dispatcher.UIThread.Post(Abandon), handledEventsToo: true);
         _list.PropertyChanged += (_, e) =>
         {
@@ -258,6 +262,8 @@ internal sealed class BacklogPage : View<BacklogViewModel>
     }
 
     /// <summary>Starts a drag once the hand has really moved, so a click on the handle does nothing.</summary>
+    private readonly Tactile.Shake _shake = new();
+
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
         if (_grabbed is not { } row)
@@ -267,9 +273,12 @@ internal sealed class BacklogPage : View<BacklogViewModel>
         {
             if (Math.Abs(moved) < DragThreshold)
                 return;
+            _shake.Reset();
+            Sound.Play(Cue.Paper);
             _rows.PickUp(row, ViewModel!.Rows);
             _list.Classes.Set("dragging", true);
         }
+        _shake.Track(_list, e.GetPosition(_list));
         _rows.Carry(moved + (Scroll?.Offset.Y ?? 0) - _scrolledTo);
     }
 
@@ -280,8 +289,11 @@ internal sealed class BacklogPage : View<BacklogViewModel>
         _list.Classes.Set("dragging", false);
         // The row glides into its place at once; when the order is saved, the list is rebuilt around it. If it could
         // not be saved, everything returns to where it really is.
-        if (dragged is not null && _rows.Release() is { } position && !await dragged.MoveTo(position))
-            _rows.Restore();
+        if (dragged is not null && _rows.Release() is { } position)
+        {
+            Sound.Play(Cue.Land);
+            if (!await dragged.MoveTo(position)) _rows.Restore();
+        }
     }
 
     private void Abandon()

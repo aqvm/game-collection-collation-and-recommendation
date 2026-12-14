@@ -76,9 +76,14 @@ public sealed class TactileTests : IDisposable
         await session.CaptureAsync("32-button-pressed");
         Assert.Equal(0, Sparks(session).Playing);
 
+        var burstsAtClick = 0;
+        button.Click += (_, _) => burstsAtClick = Sparks(session).Playing;
+        var choosing = false;
+        var tonight = session.Shell.Tonight!;
+        tonight.PropertyChanged += (_, _) => choosing |= tonight.Stage == Features.Tonight.TonightStage.Choosing;
         session.Window.MouseUp(edge, MouseButton.Left);
-        Assert.Equal(Features.Tonight.TonightStage.Choosing, session.Shell.Tonight!.Stage);
-        Assert.Equal(1, Sparks(session).Playing);
+        Assert.True(choosing);
+        Assert.Equal(1, burstsAtClick);
         Assert.False(Sparks(session).IsHitTestVisible);
         await session.SettleAsync(() => Sparks(session).Playing == 0);
     }
@@ -177,13 +182,30 @@ public sealed class TactileTests : IDisposable
         var library = session.Shell.Library!;
         var before = library.Items.Select(card => card.Title).ToList();
 
-        Click(session, At(session, session.Find<Button>("Shuffle")));
+        // A software renderer can drain an entire animation inside MouseUp. Observe actual
+        // animation frames instead of assuming the click returns within the first frame.
+        var moving = false;
+        var watching = true;
+        void Observe(TimeSpan time)
+        {
+            if (!watching) return;
+            if (session.All<GameCardView>().Any(card => card.Tilt.Away != default || card.Opacity < 1))
+            {
+                moving = true;
+                Snap(session, "35-shuffling");
+                return;
+            }
+            session.Window.RequestAnimationFrame(Observe);
+        }
+        var button = session.Find<Button>("Shuffle");
+        button.Click += (_, _) => session.Window.RequestAnimationFrame(Observe);
+        Click(session, At(session, button));
         var shuffled = library.Items.Select(card => card.Title).ToList();
         Assert.NotEqual(before, shuffled);
         Assert.Equal(before.Order(), shuffled.Order());
         Assert.Equal(SortOption.Shuffled, library.Sort);
-        Assert.Contains(session.All<GameCardView>(), card => card.Tilt.Away != default || card.Opacity < 1);
-        Snap(session, "35-shuffling");
+        await session.SettleAsync(() => moving);
+        watching = false;
         await session.SettleAsync(() => session.All<GameCardView>().All(card => card.Tilt.Away == default && card.Opacity == 1));
 
         // A change to the library leaves the shuffled order alone.
@@ -209,8 +231,10 @@ public sealed class TactileTests : IDisposable
         ToggleButton Playing() => session.All<ToggleButton>().Single(chip => AutomationProperties.GetName(chip) == "Mark as Playing");
 
         var old = Playing();
+        var burstsAtClick = 0;
+        old.Click += (_, _) => burstsAtClick = Sparks(session).Playing;
         Click(session, At(session, old));
-        Assert.Equal(1, Sparks(session).Playing);
+        Assert.Equal(1, burstsAtClick);
         await session.SettleAsync(() => Playing() != old && Playing().IsChecked == true);
         await session.SettleAsync(() => !session.Window.GetVisualDescendants().Contains(old));
         Assert.Equal(LifecycleState.Playing, library.Detail!.State);
@@ -246,7 +270,7 @@ public sealed class TactileTests : IDisposable
             await session.GoAsync(page);
             var button = session.Find<ToggleButton>($"Nav{page}");
             var middle = button.TranslatePoint(new Point(0, button.Bounds.Height / 2), (Visual)marker.Parent!)!.Value.Y;
-            await session.SettleAsync(() => Math.Abs(marker.Top + marker.Bounds.Height / 2 - middle) < 0.01);
+            await session.SettleAsync(() => marker.IsSettled && Math.Abs(marker.Top + marker.Bounds.Height / 2 - middle) < 0.01);
             await session.SettleAsync(() => session.All<ContentPresenter>().All(part => part.Opacity > 0));
         }
     }

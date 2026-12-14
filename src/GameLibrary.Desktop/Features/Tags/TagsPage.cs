@@ -187,7 +187,7 @@ internal sealed class TagEditorView : View<TagEditorViewModel>
             Child = new AspectBox { Child = new CoverView { Source = game.CoverPath, Title = game.Title, Accent = game.Accent, MonogramSize = 18, Game = game.Id } },
         };
         return Ui.Button(Ui.Column(Space.XS, cover, Ui.Text(game.Title, "caption", "trim")), game.Open, classes: ["ghost"])
-            .Tip($"Show {game.Title} in your library").Labelled(game.Title)
+            .Named("OpenGame").Tip($"Show {game.Title} in your library").Labelled(game.Title)
             .Also(button =>
             {
                 button.Padding = new Thickness(0);

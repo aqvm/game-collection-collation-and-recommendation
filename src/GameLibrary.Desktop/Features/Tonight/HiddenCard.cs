@@ -30,7 +30,7 @@ internal sealed class HiddenCard : Control
     {
         IsHitTestVisible = false;
         var random = new Random(7);
-        _motes = [.. Enumerable.Range(0, Motes).Select(_ => new Mote(random.NextDouble() * Math.Tau, 0.6 + random.NextDouble() * 0.8, random.NextDouble(), 1.2 + random.NextDouble() * 2.2))];
+        _motes = [.. Enumerable.Range(0, (int)(Motes * Motion.Energy)).Select(_ => new Mote(random.NextDouble() * Math.Tau, 0.6 + random.NextDouble() * 0.8, random.NextDouble(), 1.2 + random.NextDouble() * 2.2))];
     }
 
     /// <summary>Where the card lies, which is exactly where the cover will be.</summary>
@@ -77,10 +77,11 @@ internal sealed class HiddenCard : Control
         var brush = Palette.Brush(Palette.Lighter(_accent));
         foreach (var mote in _motes)
         {
-            var fall = (_elapsed * (0.5 + tension) * mote.Speed + mote.Phase) % 1;
+            var fall = (_elapsed * Motion.Energy * (0.5 + tension) * mote.Speed + mote.Phase) % 1;
+            var swirl = Motion.Wild ? Math.Tau * fall * 0.32 * Motion.Energy : 0;
             var reach = (1 - fall * fall) * Card.Width * 0.72;
             using var fade = context.PushOpacity(Math.Sin(fall * Math.PI) * Math.Min(1, progress * 4));
-            context.DrawEllipse(brush, null, new Point(Math.Cos(mote.Angle) * reach, Math.Sin(mote.Angle) * reach * 0.62), mote.Size, mote.Size);
+            context.DrawEllipse(brush, null, new Point(Math.Cos(mote.Angle + swirl) * reach, Math.Sin(mote.Angle + swirl) * reach * 0.62), mote.Size, mote.Size);
         }
 
         var arriving = 1 - Math.Exp(-9 * _elapsed) * Math.Cos(13 * _elapsed);
@@ -90,7 +91,7 @@ internal sealed class HiddenCard : Control
         using var opacity = context.PushOpacity(Math.Clamp(_elapsed / 0.12, 0, 1));
         using var place = context.PushTransform(
             Matrix.CreateScale(size, size)
-            * Matrix.CreateRotation(shake * Math.PI / 180)
+            * Matrix.CreateRotation(shake * Motion.Energy * Math.PI / 180 + (Motion.Deranged ? Math.Tau * arriving : 0))
             * new Rotate3DTransform(0, turned, 0, 0, 0, 0, Depth).Value
             * Matrix.CreateTranslation(0, 70 * (1 - arriving)));
         Back(context);
@@ -120,6 +121,16 @@ internal sealed class HiddenCard : Control
 
         using (context.PushOpacity(left))
         {
+            if (Motion.Deranged)
+            {
+                for (var i = 0; i < 48; i++)
+                {
+                    var direction = new Vector(Math.Cos(i * Math.Tau / 48), Math.Sin(i * Math.Tau / 48));
+                    var inner = Card.Width * (0.32 + spread * 0.28);
+                    context.DrawLine(new Pen(Palette.Brush(HsvColor.ToRgb(i * 7.5, 0.66, 1), 0.7), 6, lineCap: PenLineCap.Round),
+                        default(Point) + direction * inner, default(Point) + direction * (inner + 40 + i % 4 * 26));
+                }
+            }
             var ring = new Pen(Palette.Brush(Palette.Lighter(_accent), 0.8), 1 + 9 * left);
             context.DrawEllipse(null, ring, default, Card.Width * (0.3 + 0.65 * spread), Card.Width * (0.2 + 0.5 * spread));
             var brush = Palette.Brush(Palette.Lighter(_accent));
