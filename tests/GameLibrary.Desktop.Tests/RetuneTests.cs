@@ -126,4 +126,25 @@ public sealed class RetuneTests : IDisposable
         await session.GoAsync(Destination.Library);
         Assert.Null(layer.Shown);
     }
+
+    [AvaloniaTheory]
+    [InlineData(JuiceLevel.Standard, 12)]
+    [InlineData(JuiceLevel.Deranged, 18)]
+    public async Task A_scale_that_moves_many_games_leaves_room_for_the_others(JuiceLevel juice, int most)
+    {
+        await using var session = await UiSession.OpenAsync();
+        Motion.Configure(new(MotionPreference.Full, juice, false));
+        var (_, layer) = await OpenStrategyAsync(session);
+        RetuneMove[] moves =
+        [
+            .. Enumerable.Range(0, 30).Select(i => new RetuneMove($"Game {i}", Trait.Thinking, "Vibing", "Thinking", 0.3, 0.8, null, null)),
+            new RetuneMove("Game 30", Trait.Commitment, "Short", "Long", 0.2, 0.7, null, null),
+            new RetuneMove("Game 31", Trait.Intensity, "Calm", "Intense", 0.2, 0.7, null, null),
+        ];
+
+        layer.Play(new TagRetune("Strategy", false, 32, 32, moves));
+
+        Assert.Equal(most, layer.Movers);
+        Assert.Equal([Trait.Thinking, Trait.Commitment, Trait.Intensity], layer.Scales);
+    }
 }

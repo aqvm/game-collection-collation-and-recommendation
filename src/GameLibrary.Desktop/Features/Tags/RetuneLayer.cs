@@ -69,6 +69,9 @@ internal sealed class RetuneLayer : Panel
 
     internal int Movers => _movers.Count;
 
+    /// <summary>The scales with a lane, in order, for tests.</summary>
+    internal IReadOnlyList<Trait> Scales => [.. _lanes.Select(lane => lane.Trait)];
+
     /// <summary>The count as it reads now: it climbs with each landing, and ends on every game that moved.</summary>
     internal int Counted => _shown is null ? 0 : _movers.Count == 0 || _resolved ? _shown.Games
         : (int)Math.Round(_shown.Games * (double)Landed / _movers.Count);
@@ -87,7 +90,14 @@ internal sealed class RetuneLayer : Panel
 
         var most = Motion.Deranged ? 18 : 12;
         var traits = retune.Moves.Select(move => move.Trait).Distinct().Take(3).ToArray();
-        var chosen = retune.Moves.Where(move => traits.Contains(move.Trait)).Take(most).ToArray();
+        // The scales take turns filling the places, so one with many games cannot leave another with none.
+        var chosen = traits
+            .SelectMany((trait, lane) => retune.Moves.Where(move => move.Trait == trait).Select((move, turn) => (move, lane, turn)))
+            .OrderBy(item => item.turn).ThenBy(item => item.lane)
+            .Take(most)
+            .OrderBy(item => item.lane)
+            .Select(item => item.move)
+            .ToArray();
         var width = Math.Min(620, Math.Max(240, Bounds.Width - 120));
         var left = (Bounds.Width - width) / 2;
         var top = Math.Max(Header + 30, (Bounds.Height - traits.Length * LaneGap) / 2 + 20);
