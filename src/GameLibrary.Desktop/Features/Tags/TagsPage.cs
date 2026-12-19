@@ -17,6 +17,9 @@ namespace GameLibrary.Desktop.Features.Tags;
 /// <summary>What tags mean: the list on the left, and the chosen tag on the right with a preview of any change.</summary>
 internal sealed class TagsPage : View<TagsViewModel>
 {
+    private readonly RetuneLayer _retune = new RetuneLayer().Named("Retune");
+    private TagsViewModel? _watched;
+
     public TagsPage()
     {
         var back = Ui.Button(string.Empty, classes: ["subtle"]).Named("TagsBack")
@@ -48,11 +51,35 @@ internal sealed class TagsPage : View<TagsViewModel>
             ContentTemplate = Ui.Template<TagEditorViewModel>(_ => new TagEditorView()),
         }.Bound(ContentControl.ContentProperty, B(vm => vm.Editor));
 
-        Content = Ui.Table("360,*", "Auto,Auto,*",
+        var page = Ui.Table("360,*", "Auto,Auto,*",
             header.Also(grid => grid.Margin = new Thickness(Space.XXL, Space.XXL, Space.XXL, Space.L)).Cell(columnSpan: 2),
             suggestions.Also(list => list.Margin = new Thickness(Space.XXL, 0, Space.XXL, Space.L)).Cell(row: 1, columnSpan: 2),
             List().Cell(row: 2),
             Ui.Scroll(editor).VisibleWhen((TagsViewModel vm) => vm.HasEditor).Cell(row: 2, column: 1));
+        Content = new Panel { Children = { page, _retune } };
+
+        // Saving starts the moment where the button was pressed.
+        AddHandler(Button.ClickEvent, (_, e) =>
+        {
+            if (e.Source is Button { Name: "SaveTag" or "ResetTag" } button && button.TranslatePoint(button.Bounds.WithX(0).WithY(0).Center, _retune) is { } at)
+                _retune.Arm(at);
+        }, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (_watched is not null)
+        {
+            _watched.Retuned -= _retune.Play;
+            _watched.Left -= _retune.Stop;
+        }
+        _watched = ViewModel;
+        if (_watched is not null)
+        {
+            _watched.Retuned += _retune.Play;
+            _watched.Left += _retune.Stop;
+        }
     }
 
     private static DockPanel List()
@@ -61,7 +88,8 @@ internal sealed class TagsPage : View<TagsViewModel>
         {
             PlaceholderText = "Search every tag",
             InnerLeftContent = Icons.Glyph(Icons.Search, 14, Palette.Brush(Palette.TextFaint)).Also(icon => icon.Margin = new Thickness(10, 0, 0, 0)),
-        }.Named("TagSearch").Labelled("Search every tag").Bound(TextBox.TextProperty, Bindings.TwoWay((TagsViewModel vm) => vm.Search));
+        }.Named("TagSearch").Labelled("Search every tag").Bound(TextBox.TextProperty, Bindings.TwoWay((TagsViewModel vm) => vm.Search))
+         .Bound(Tactile.Typing.FindsNothingProperty, Bindings.Of((TagsViewModel vm) => vm.IsEmpty));
 
         var filters = new ItemsControl
         {
@@ -187,7 +215,7 @@ internal sealed class TagEditorView : View<TagEditorViewModel>
             Child = new AspectBox { Child = new CoverView { Source = game.CoverPath, Title = game.Title, Accent = game.Accent, MonogramSize = 18, Game = game.Id } },
         };
         return Ui.Button(Ui.Column(Space.XS, cover, Ui.Text(game.Title, "caption", "trim")), game.Open, classes: ["ghost"])
-            .Tip($"Show {game.Title} in your library").Labelled(game.Title)
+            .Named("OpenGame").Tip($"Show {game.Title} in your library").Labelled(game.Title)
             .Also(button =>
             {
                 button.Padding = new Thickness(0);

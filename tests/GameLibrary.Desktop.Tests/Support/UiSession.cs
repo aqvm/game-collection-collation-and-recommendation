@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using GameLibrary.Application.Ports;
 using GameLibrary.Desktop.Composition;
 using GameLibrary.Desktop.Shell;
 using GameLibrary.Domain;
@@ -39,7 +40,7 @@ internal sealed class UiSession : IAsyncDisposable
         ?? Path.Combine(AppContext.BaseDirectory, "screenshots");
 
     /// <summary>Opens the app. With <paramref name="seed"/>, connects the synthetic Steam account and adds a few games by hand first.</summary>
-    public static async Task<UiSession> OpenAsync(bool seed = true)
+    public static async Task<UiSession> OpenAsync(bool seed = true, bool useDefaults = false)
     {
         var directory = Path.Combine(Path.GetTempPath(), "game-library-ui-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
@@ -47,6 +48,7 @@ internal sealed class UiSession : IAsyncDisposable
         var network = new OfflineNetwork(SyntheticLibrary.DrawCovers());
         var shell = new ShellViewModel(LibraryProfile.Sandbox(directory), new AppOptions
         {
+            InitialSettings = useDefaults ? null : new AppSettings(MotionPreference.System, JuiceLevel.Standard, false),
             Time = new FrozenClock(SyntheticLibrary.Now),
             Steam = steam,
             Network = network,
@@ -58,7 +60,6 @@ internal sealed class UiSession : IAsyncDisposable
 
         await shell.OpenAsync();
         Assert.True(shell.IsReady, shell.StartupError);
-        shell.Workspace!.Notifications.Lifetime = TimeSpan.Zero;
 
         if (seed)
         {
@@ -80,7 +81,7 @@ internal sealed class UiSession : IAsyncDisposable
         window.Show();
         var session = new UiSession(directory, shell, window, steam, network);
         await session.SettleAsync();
-        shell.Workspace.Notifications.Items.Clear();
+        shell.Workspace!.Notifications.Clear();
         return session;
     }
 
@@ -126,7 +127,8 @@ internal sealed class UiSession : IAsyncDisposable
     public TextBlock Text(string text) => All<TextBlock>().FirstOrDefault(block => block.Text == text)
         ?? throw new InvalidOperationException($"No visible text “{text}”.");
 
-    public bool Shows(string text) => All<TextBlock>().Any(block => block.Text == text);
+    /// <summary>Whether the text is on screen. What the announcer holds is only spoken, never drawn.</summary>
+    public bool Shows(string text) => All<TextBlock>().Any(block => block.Text == text && block.Parent is not Announcer);
 
     /// <summary>Renders the window and saves it as a PNG for review.</summary>
     public async Task<string> CaptureAsync(string name)

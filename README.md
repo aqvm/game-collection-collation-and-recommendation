@@ -2,10 +2,10 @@
 
 A local-first desktop app that gathers every game you own into one trustworthy library and recommends **one game to play tonight, with an explanation**. Everything lives on your computer: a SQLite file for the library, and Windows Credential Manager for the Steam key.
 
-What works today (Sprint 4):
+What works today (Sprint 5 in progress):
 
-- **Tonight:** one game to play, with the reasons. Move any of six sliders to match your mood, turn the game down to see another, or correct how the app thinks a game plays.
-- **Library:** browse, search and filter every game in a responsive cover grid. Select several at once with Ctrl or Shift for bulk changes. Open a game's details to see its copies, playtime, achievements and status, and why one copy is preferred.
+- **Tonight:** set your mood with any of six sliders, or none, and reveal one game to play, with the reasons. Turn it down to reveal another, or correct how the app thinks a game plays.
+- **Library:** browse, search, filter or shuffle every game in a responsive cover grid, with the mouse or the arrow keys. Select several at once with Ctrl or Shift for bulk changes. Open a game's details to see its copies, playtime, achievements and status, and why one copy is preferred.
 - **Backlog:** every active game starts here, ranked by a score whose every point is explained. Pin games to put them first in your own order, drag or Alt+↑/↓ to reorder, and remove or restore without losing anything.
 - **Duplicates:** the app suggests copies that look like the same game. You decide whether to merge, keep them separate, or relate them as an edition or remaster. Every decision can be undone.
 - **Connections:** import your full Steam library with your own Web API key. Add games from any other platform by hand, or import them in bulk from JSON with a preview before anything is written.
@@ -14,6 +14,22 @@ What works today (Sprint 4):
 - **Tags:** see what each tag means on those scales and change it for every game at once, with a preview of which games would move.
 
 Library insights, more platforms and an installer belong to later sprints (see [Sprints](docs/Sprints.md)).
+
+## Juice
+
+Press **Ctrl+7** to open Settings. Choose **Reduced** for still cards, **Standard** for light feedback, **Unrestrained** for a bigger performance, or **Deranged** for spinning covers, rainbow trails and a deck that practically explodes. Reduce motion overrides all four levels. Follow Windows respects the system animation setting at startup.
+
+For testing, new profiles start on **Deranged** with **sound on** at 28%. Saved settings take precedence. Mute the effects or adjust their volume independently of Windows. All sounds are synthesized locally.
+
+Each sidebar destination has its own sound. Selecting a cover plays a short pick and a chime when it lands in the details pane. **Settings → Hover music** offers 36 short arrangements, including Beethoven’s Ode to Joy and the central theme from Holst’s Jupiter. Moving between controls plays the notes at your own tempo.
+
+**Randomize hover music on startup** is on by default. The app draws once per launch. Pick a different tune at any time, or turn off randomization to return to your last manual pick. **Off** silences just the hover notes and stays silent across launches, even with randomization on.
+
+Drag a slider quickly to stretch its handle and hit an end to squeeze out droplets. Pinned rows swing as you carry them and click as they change slots. Sending a game to Purgatory opens a fiery rift. Restore the game or undo the change to see it return.
+
+Open the bell beside **Recent activity** in the top bar to review the last 50 notifications from this session. Opening marks them read. You can undo eligible changes, dismiss individual entries or clear the list. **Ctrl+Z** still works after clearing notifications.
+
+Try shuffling in quick succession, spinning the cards with a fast scroll, right-clicking a game or clicking the medal after finishing a game. On Tonight, lower Intensity for an aurora or raise it for fireworks. Moving between Thinking and Vibing turns sharp facets into long trails of light.
 
 ## Run
 

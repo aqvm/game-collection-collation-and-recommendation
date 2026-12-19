@@ -37,7 +37,7 @@ internal sealed partial class BulkActionsViewModel(Workspace workspace, IReadOnl
     public bool InLibrary => !InPurgatory;
 
     public IReadOnlyList<LifecycleOption> Lifecycle { get; } = [.. Presentation.States.Select(state => new LifecycleOption(state, Presentation.Name(state), Presentation.Meaning(state), false,
-        new AsyncRelayCommand(() => workspace.RunAsync(token => workspace.Services.Curation.SetLifecycleAsync(games, state, token)))))];
+        new AsyncRelayCommand(() => workspace.MarkAsync(games, state))))];
 
     [RelayCommand]
     private Task Pin() => workspace.RunAsync(token => workspace.Services.Curation.PinAsync(games, token));
@@ -69,6 +69,7 @@ internal sealed partial class LibraryViewModel : ObservableObject
     private readonly HashSet<GameId> _selected = [];
     private int _anchor = -1;
     private int _focus = -1;
+    private int _shuffle = Random.Shared.Next(1, 1_000_000);
 
     public LibraryViewModel(Workspace workspace)
     {
@@ -204,6 +205,20 @@ internal sealed partial class LibraryViewModel : ObservableObject
         Refresh();
     }
 
+    public event Action? Shuffling;
+
+    /// <summary>Puts the games in an order nobody chose. Choosing any other order ends it.</summary>
+    [RelayCommand]
+    private void Shuffle()
+    {
+        Shuffling?.Invoke();
+        _shuffle++;
+        if (Sort == SortOption.Shuffled)
+            Refresh();
+        else
+            Sort = SortOption.Shuffled;
+    }
+
     [RelayCommand]
     private void ShowScope(LibraryScope scope) => Scope = scope;
 
@@ -284,7 +299,7 @@ internal sealed partial class LibraryViewModel : ObservableObject
     {
         var view = _workspace.View;
         var now = _workspace.Now;
-        var query = new LibraryQuery(Scope, StateFilter, Search, Sort.Sort);
+        var query = new LibraryQuery(Scope, StateFilter, Search, Sort.Sort, _shuffle);
         GameId? focused = _focus >= 0 && _focus < Items.Count ? Items[_focus].Id : null;
 
         var live = new HashSet<GameId>();
@@ -311,7 +326,10 @@ internal sealed partial class LibraryViewModel : ObservableObject
         PurgatoryCount = view.Purgatory.Count();
         Readiness = DescribeReadiness(view);
 
-        Items = items;
+        // The same cards in the same order keep the same list: a new one makes the grid let go of every card on
+        // screen and take it back, which is a visible hitch after a change that moved nothing.
+        if (!items.SequenceEqual(Items))
+            Items = items;
         Summary = items.Count == inScope.Count
             ? Presentation.Count(items.Count, "game")
             : $"{items.Count:N0} of {Presentation.Count(inScope.Count, "game")}";

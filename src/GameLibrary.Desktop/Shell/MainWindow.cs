@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using GameLibrary.Desktop.Controls;
 using GameLibrary.Desktop.Design;
 using GameLibrary.Desktop.Features.Backlog;
@@ -17,6 +18,7 @@ using GameLibrary.Desktop.Features.Settings;
 using GameLibrary.Desktop.Features.Tags;
 using GameLibrary.Desktop.Features.Tonight;
 using GameLibrary.Desktop.Markup;
+using GameLibrary.Desktop.Tactile;
 
 namespace GameLibrary.Desktop.Shell;
 
@@ -27,11 +29,17 @@ namespace GameLibrary.Desktop.Shell;
 internal sealed class MainWindow : Window
 {
     private readonly ShellViewModel _shell;
+    private readonly CelebrationLayer _celebration;
+    private readonly DecisionLayer _decisions = new();
+    private readonly PointerInk _ink = new();
+    private readonly Announcer _announcer = new();
 
     public MainWindow(ShellViewModel shell)
     {
         _shell = shell;
         DataContext = shell;
+        using var icon = Avalonia.Platform.AssetLoader.Open(new Uri("avares://GameLibrary/Design/Library.png"));
+        Icon = new WindowIcon(icon);
         Title = shell.IsSandbox ? "Game Library (sandbox)" : "Game Library";
         WindowFit.Apply(this);
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -45,7 +53,15 @@ internal sealed class MainWindow : Window
         DataTemplates.Add(new FuncDataTemplate<SettingsViewModel>((_, _) => new SettingsPage()));
 
         var pages = new TransitioningContentControl().Named("Page").Bound(ContentControl.ContentProperty, Bindings.Of((ShellViewModel vm) => vm.CurrentPage));
-        void Transition() => pages.PageTransition = Motion.IsEnabled ? new CrossFade(Motion.Quick) : null;
+        var last = 0;
+        int Direction()
+        {
+            var now = shell.Navigation.ToList().FindIndex(item => item.IsSelected);
+            var direction = now < last ? -1 : 1;
+            last = now;
+            return direction;
+        }
+        void Transition() => pages.PageTransition = Motion.IsEnabled ? new PageArrival(Direction) : null;
         Transition();
         Motion.Changed += Transition;
 
@@ -53,33 +69,39 @@ internal sealed class MainWindow : Window
         {
             Children =
             {
-                new ActivityBar().Dock(Avalonia.Controls.Dock.Bottom).Bound(DataContextProperty, Bindings.Of((ShellViewModel vm) => vm.Activity)),
+                new ActivityBar(shell.Notifications).Dock(Avalonia.Controls.Dock.Top).Bound(DataContextProperty, Bindings.Of((ShellViewModel vm) => vm.Activity)),
                 pages,
             },
         };
 
-        var main = Ui.Columns("236,*", Sidebar(), content).VisibleWhen((ShellViewModel vm) => vm.IsReady);
-
-        var toasts = new ItemsControl
-        {
-            ItemTemplate = Ui.Template<ToastViewModel>(toast => Toast(toast)),
-            ItemsPanel = new FuncTemplate<Panel?>(() => new StackPanel { Spacing = Space.S }),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(0, 0, Space.XL, 52),
-            Width = 380,
-        }.Named("Toasts").Bound(ItemsControl.ItemsSourceProperty, Bindings.Of((ShellViewModel vm) => vm.Notifications.Items));
+        var main = Ui.Columns("236,*", Sidebar(shell), content).VisibleWhen((ShellViewModel vm) => vm.IsReady);
 
         var dialogs = new DialogLayer().Bound(DataContextProperty, Bindings.Of((ShellViewModel vm) => vm.Dialogs));
 
-        Content = new Panel { Children = { Splash(), main, toasts, dialogs } };
+        _celebration = new CelebrationLayer().Named("Celebration");
+        var ink = _ink.Named("Ink");
+        Content = new Panel { Children = { Splash(), main, new FlightLayer().Named("Flights"), _decisions, _celebration, dialogs, ink, new SparkLayer().Named("Sparks"), _announcer } };
 
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Z, KeyModifiers.Control), Command = shell.UndoCommand });
         for (var index = 0; index < shell.Navigation.Count; index++)
             KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.D1 + index, KeyModifiers.Control), Command = shell.NavigateCommand, CommandParameter = shell.Navigation[index].Page });
 
+        shell.Notifications.Shown += Announce;
         CoverView.AccentDiscovered += RememberAccent;
-        Closed += (_, _) => CoverView.AccentDiscovered -= RememberAccent;
+        Closed += (_, _) =>
+        {
+            shell.Notifications.Shown -= Announce;
+            CoverView.AccentDiscovered -= RememberAccent;
+            Motion.Changed -= Transition;
+        };
+        AddHandler(PointerMovedEvent, (_, e) => ink.Move(e.GetPosition(this), e.Source as Visual), Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            var at = e.GetPosition(this);
+            var right = e.GetCurrentPoint(this).Properties.IsRightButtonPressed;
+            ink.Press(at, right, e.Source as Visual);
+            if (!right) _celebration.Spin(at);
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
     }
 
     protected override void OnOpened(EventArgs e)
@@ -89,17 +111,83 @@ internal sealed class MainWindow : Window
         // Background work waits until the window is up and idle, so opening never feels slower for it.
         void Start()
         {
-            if (_shell.IsReady)
-                Dispatcher.UIThread.Post(_shell.StartBackgroundWork, DispatcherPriority.ApplicationIdle);
+            if (!_shell.IsReady)
+                return;
+            _shell.Workspace!.Finished += Celebrate;
+            _shell.Workspace.Reached += Reach;
+            _shell.Workspace.Marked += Mark;
+            _shell.Workspace.Changing += _decisions.Compare;
+            _shell.Workspace.Undone += Rewind;
+            _shell.Workspace.NothingToUndo += NothingToUndo;
+            Closed += (_, _) =>
+            {
+                _shell.Workspace.Changing -= _decisions.Compare;
+                _shell.Workspace.Finished -= Celebrate;
+                _shell.Workspace.Reached -= Reach;
+                _shell.Workspace.Marked -= Mark;
+                _shell.Workspace.Undone -= Rewind;
+                _shell.Workspace.NothingToUndo -= NothingToUndo;
+            };
+            Dispatcher.UIThread.Post(_shell.StartBackgroundWork, DispatcherPriority.ApplicationIdle);
         }
 
         _shell.PropertyChanged += (_, args) =>
         {
+            if (args.PropertyName == nameof(ShellViewModel.CurrentPage)) _decisions.LeavePage();
             if (args.PropertyName == nameof(ShellViewModel.IsReady))
                 Start();
         };
         Start();
     }
+
+    private void Announce(ToastViewModel toast) => _announcer.Say(toast.Message, urgent: toast.Kind == ToastKind.Error);
+
+    /// <summary>Time runs back: rings close in on the middle of the window as the change is taken back.</summary>
+    private void Rewind()
+    {
+        Sound.Play(Design.Cue.Rewind);
+        _ink.Rewind(new Point(Bounds.Width / 2, Bounds.Height / 2));
+    }
+
+    /// <summary>Asked to undo with nothing left: the hint that promised it shakes its head and blushes.</summary>
+    private void NothingToUndo()
+    {
+        Sound.Play(Design.Cue.Refuse);
+        _announcer.Say("Nothing left to undo");
+        if (this.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(text => text.Name == "UndoHint") is not { } hint) return;
+        Refuse.Shake(hint, 1.2);
+        hint.Foreground = Palette.Brush(Palette.Danger);
+        DispatcherTimer.RunOnce(() => hint.ClearValue(TextBlock.ForegroundProperty), TimeSpan.FromMilliseconds(700));
+    }
+
+    /// <summary>Marks a finish on the game's own cover when it is on screen, and otherwise in the middle of the window.</summary>
+    private void Celebrate(IReadOnlyList<Domain.GameId> games) => Reach(games, Domain.LifecycleState.Done);
+
+    /// <summary>Marks a game reaching a state on its own cover when it is on screen, and otherwise in the middle of the window.</summary>
+    private void Reach(IReadOnlyList<Domain.GameId> games, Domain.LifecycleState state)
+    {
+        if (Moment.For(state) is not { } kind) return;
+        var cover = games.Count == 1
+            ? this.GetVisualDescendants().OfType<CoverView>().FirstOrDefault(view => view.Name == "DetailCover" && view.IsEffectivelyVisible)
+            : null;
+        var centre = cover?.TranslatePoint(cover.Bounds.WithX(0).WithY(0).Center, _celebration) is { } at && at.Y > 60
+            ? at
+            : _celebration.Bounds.Center;
+        var accent = _shell.Workspace!.View.Find(games[0])?.Artwork?.AccentArgb is { } argb ? Color.FromUInt32(argb) : Palette.Accent;
+        var one = games.Count == 1;
+        var words = state switch
+        {
+            Domain.LifecycleState.Done => one ? "Finished!" : $"{games.Count:N0} games finished!",
+            Domain.LifecycleState.Playing => one ? "Let's play!" : $"{games.Count:N0} games started",
+            Domain.LifecycleState.Paused => one ? "Paused" : $"{games.Count:N0} games paused",
+            Domain.LifecycleState.Abandoned => one ? "Set aside, with thanks" : $"{games.Count:N0} games set aside",
+            _ => one ? "Endless" : $"{games.Count:N0} endless games",
+        };
+        _celebration.Play(centre, new Moment(kind, words, accent));
+    }
+
+    /// <summary>A moment that belongs to no single cover plays in the middle of the window.</summary>
+    private void Mark(Moment moment) => _celebration.Play(_celebration.Bounds.Center, moment);
 
     private void RememberAccent(Domain.GameId game, Color accent)
     {
@@ -145,7 +233,7 @@ internal sealed class MainWindow : Window
         return new Panel { Children = { column } }.HiddenWhen((ShellViewModel vm) => vm.IsReady);
     }
 
-    private static Border Sidebar()
+    private static Border Sidebar(ShellViewModel shell)
     {
         var brand = Ui.Row(Space.M,
             new Border
@@ -182,7 +270,7 @@ internal sealed class MainWindow : Window
                 Ui.Text("A test library. Your own library is untouched.", "caption", "wrap")),
         }.VisibleWhen((ShellViewModel vm) => vm.IsSandbox);
 
-        var undo = Ui.Text("Ctrl+Z undoes the last change", "caption", "faint").Also(text => text.Margin = new Thickness(Space.S, 0));
+        var undo = Ui.Text("Ctrl+Z undoes the last change", "caption", "faint").Named("UndoHint").Also(text => text.Margin = new Thickness(Space.S, 0));
 
         return new Border
         {
@@ -196,7 +284,7 @@ internal sealed class MainWindow : Window
                 {
                     brand.Dock(Avalonia.Controls.Dock.Top),
                     Ui.Column(Space.M, sandbox, undo).Dock(Avalonia.Controls.Dock.Bottom),
-                    navigation,
+                    new Panel { Children = { navigation, new NavigationMarker(shell.Navigation, navigation) } },
                 },
             },
         };
@@ -211,7 +299,8 @@ internal sealed class MainWindow : Window
             Padding = new Thickness(7, 1),
             VerticalAlignment = VerticalAlignment.Center,
             Child = Ui.Text(null, "caption", "strong").Also(text => text.Foreground = Palette.Brush(Palette.AccentText))
-                .Bound(TextBlock.TextProperty, Bindings.Of((NavItemViewModel nav) => nav.Badge, count => count.ToString(System.Globalization.CultureInfo.CurrentCulture))),
+                .Bound(TextBlock.TextProperty, Bindings.Of((NavItemViewModel nav) => nav.Badge, count => count.ToString(System.Globalization.CultureInfo.CurrentCulture)))
+                .HopsWith(TextBlock.TextProperty),
         }.VisibleWhen((NavItemViewModel nav) => nav.HasBadge);
 
         var button = new ToggleButton
@@ -233,7 +322,7 @@ internal sealed class MainWindow : Window
         return button;
     }
 
-    private static Border Toast(ToastViewModel toast)
+    internal static Border Toast(ToastViewModel toast)
     {
         var color = toast.Kind switch
         {
@@ -251,10 +340,10 @@ internal sealed class MainWindow : Window
         var row = Ui.Columns("Auto,*,Auto,Auto",
             Icons.Glyph(icon, 16, Palette.Brush(color)).Also(glyph => { glyph.VerticalAlignment = VerticalAlignment.Top; glyph.Margin = new Thickness(0, 1, Space.M, 0); }),
             Ui.Text(toast.Message, "body", "wrap").Also(text => text.VerticalAlignment = VerticalAlignment.Center),
-            toast.CanUndo ? Ui.Button(Icons.Undo, "Undo", toast.UndoCommand, classes: ["subtle", "small"]).Also(button => { button.Margin = new Thickness(Space.M, 0, 0, 0); button.VerticalAlignment = VerticalAlignment.Center; }) : new Panel(),
+            Ui.Button(Icons.Undo, "Undo", toast.UndoCommand, classes: ["subtle", "small"]).Also(button => { button.Margin = new Thickness(Space.M, 0, 0, 0); button.VerticalAlignment = VerticalAlignment.Center; }).VisibleWhen((ToastViewModel item) => item.CanUndo),
             Ui.IconButton(Icons.Close, "Dismiss", toast.DismissCommand, classes: "ghost").Also(button => { button.Margin = new Thickness(Space.XS, -4, -6, -4); button.VerticalAlignment = VerticalAlignment.Top; }));
 
-        var card = new Border
+        return new Border
         {
             Background = Palette.Brush(Palette.Overlay),
             BorderBrush = Palette.Brush(Palette.Hairline),
@@ -263,9 +352,15 @@ internal sealed class MainWindow : Window
             BoxShadow = Shadows.Lifted,
             Padding = new Thickness(Space.L, Space.M),
             Child = row,
-            Opacity = Motion.IsEnabled ? 0 : 1,
-        }.Animate(() => [Motion.Double(OpacityProperty, Motion.Standard)]);
-        card.AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(() => card.Opacity = 1, DispatcherPriority.Render);
-        return card;
+        }.ArrivesFrom(new Vector(0, -10)).Also(border =>
+        {
+            // A failure lands, then shakes its head once, so it never reads as one more piece of good news.
+            if (toast.Kind == ToastKind.Error)
+                border.Loaded += (_, _) =>
+                {
+                    if (toast.TakeFresh())
+                        Avalonia.Threading.DispatcherTimer.RunOnce(() => Refuse.Shake(row, 1.3), TimeSpan.FromMilliseconds(170));
+                };
+        });
     }
 }

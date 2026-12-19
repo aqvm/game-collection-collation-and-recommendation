@@ -49,7 +49,7 @@ Dependencies point inward. The domain layer knows nothing about UI frameworks, S
 - `GameLibrary.Application`: use-case services (library, curation, identity, import, Steam, artwork, activity) and the ports they need. `LibraryState` holds one immutable `LibraryView` snapshot and raises a change event after each write.
 - `GameLibrary.Infrastructure`: SQLite store and migrations (including the legacy path), credential vaults, artwork cache, redacted logging, profiles.
 - `GameLibrary.Integrations.Steam`: the Steam Web API client, behind `ISteamClient`.
-- `GameLibrary.Desktop`: the composition root (`Composition/AppServices.cs`), design tokens and theme (`Design/`), the markup layer (`Markup/`), the shell (navigation, undo, toasts, dialogs, activity bar) and one folder per feature page.
+- `GameLibrary.Desktop`: the composition root (`Composition/AppServices.cs`), design tokens, sound and theme (`Design/`), the markup layer (`Markup/`), the shell (navigation, undo, notification history, dialogs, activity bar) and one folder per feature page.
 - `tests/GameLibrary.Tests`: domain, persistence, import, identity and Steam tests against temporary databases and fixtures.
 - `tests/GameLibrary.Desktop.Tests`: headless UI tests and screenshots over a synthetic library.
 

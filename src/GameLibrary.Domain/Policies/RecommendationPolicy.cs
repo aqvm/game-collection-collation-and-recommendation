@@ -36,7 +36,7 @@ public static class RecommendationPolicy
         var eligible = judged.Where(item => item.reason is null).Select(item => item.candidate).ToArray();
         var setAside = judged.Where(item => item.reason is not null).GroupBy(item => item.reason!.Value).ToDictionary(group => group.Key, group => group.Count());
 
-        var standings = TraitStandings.Of(candidates.Where(candidate => !candidate.Game.IsExcluded).Select(candidate => candidate.Traits));
+        var standings = Standings(candidates);
         var chosen = eligible
             .Select(candidate => (candidate, score: Score(candidate, request, FeedbackOn(candidate), standings, candidates.Count, now)))
             .OrderByDescending(item => item.score.Total)
@@ -46,6 +46,23 @@ public static class RecommendationPolicy
             .FirstOrDefault();
         return new RecommendationResult(chosen, eligible.Length, setAside);
     }
+
+    /// <summary>
+    /// Scores one game exactly as <see cref="Recommend"/> would, whether or not it would win. This keeps the reasons
+    /// for a game already shown up to date without choosing another. Null when the game is not a candidate.
+    /// </summary>
+    public static Recommendation? Explain(
+        GameId game,
+        IReadOnlyCollection<RecommendationCandidate> candidates,
+        TonightRequest request,
+        IReadOnlyDictionary<GameId, RecommendationFeedback> feedback,
+        DateTimeOffset now)
+        => candidates.FirstOrDefault(candidate => candidate.Game.Id == game) is { } shown
+            ? Score(shown, request, feedback.GetValueOrDefault(game) ?? RecommendationFeedback.None, Standings(candidates), candidates.Count, now)
+            : null;
+
+    private static TraitStandings Standings(IReadOnlyCollection<RecommendationCandidate> candidates)
+        => TraitStandings.Of(candidates.Where(candidate => !candidate.Game.IsExcluded).Select(candidate => candidate.Traits));
 
     /// <summary>The first rule that sets a game aside, or null when it may be recommended.</summary>
     public static Ineligibility? WhyNot(RecommendationCandidate candidate, RecommendationFeedback feedback, DateTimeOffset now)

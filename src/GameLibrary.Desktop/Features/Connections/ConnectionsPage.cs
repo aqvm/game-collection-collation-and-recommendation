@@ -78,7 +78,7 @@ internal sealed class ConnectionsPage : View<ConnectionsViewModel>
             new CheckBox { Content = Ui.Text("I have read the Steam Web API Terms of Use and will keep this key private.", "caption", "wrap") }
                 .Named("SteamTerms").Bound(ToggleButton.IsCheckedProperty, B(vm => vm.AcceptedTerms, Avalonia.Data.BindingMode.TwoWay)),
             Link("Read the Steam Web API Terms of Use", ApiTerms),
-            Ui.Text(null, "caption", "danger", "wrap").Bound(TextBlock.TextProperty, B(vm => vm.SetupError))
+            Ui.Text(null, "caption", "danger", "wrap", "refusal").Bound(TextBlock.TextProperty, B(vm => vm.SetupError))
                 .Bound(IsVisibleProperty, B(vm => vm.SetupError, error => error is not null)),
             Ui.Row(Space.S,
                 Ui.Button("Connect", classes: ["primary"]).Bound(Button.CommandProperty, B(vm => vm.ConnectSteamCommand)).Named("ConnectSteam"),
@@ -129,7 +129,7 @@ internal sealed class ConnectionsPage : View<ConnectionsViewModel>
             new CheckBox { Content = Ui.Text("I have read the Twitch Developer Services Agreement and will keep this secret private.", "caption", "wrap") }
                 .Named("IgdbTerms").Bound(ToggleButton.IsCheckedProperty, B(vm => vm.AcceptedIgdbTerms, Avalonia.Data.BindingMode.TwoWay)),
             Link("Read the Twitch Developer Services Agreement", TwitchAgreement),
-            Ui.Text(null, "caption", "danger", "wrap").Bound(TextBlock.TextProperty, B(vm => vm.IgdbError)).Named("IgdbError")
+            Ui.Text(null, "caption", "danger", "wrap", "refusal").Bound(TextBlock.TextProperty, B(vm => vm.IgdbError)).Named("IgdbError")
                 .Bound(IsVisibleProperty, B(vm => vm.IgdbError, error => error is not null)),
             Ui.Button("Connect", classes: ["primary"]).Bound(Button.CommandProperty, B(vm => vm.ConnectIgdbCommand)).Named("ConnectIgdb")
                 .Also(button => button.HorizontalAlignment = HorizontalAlignment.Left))
@@ -174,7 +174,7 @@ internal sealed class ConnectionsPage : View<ConnectionsViewModel>
         return Ui.Card(Ui.Column(Space.L,
             Ui.Column(2, Ui.Text("Add a game", "title"), Ui.Text("For games on platforms that cannot be connected yet, or on a shelf.", "caption", "wrap")),
             form,
-            Ui.Text(null, "caption", "danger", "wrap").Bound(TextBlock.TextProperty, B(vm => vm.ManualError))
+            Ui.Text(null, "caption", "danger", "wrap", "refusal").Bound(TextBlock.TextProperty, B(vm => vm.ManualError))
                 .Bound(IsVisibleProperty, B(vm => vm.ManualError, error => error is not null)),
             Ui.Row(Space.S,
                 Ui.Button(Icons.Plus, "Add to library", classes: ["primary"]).Bound(Button.CommandProperty, B(vm => vm.AddGameCommand)).Named("AddGame"),
@@ -251,7 +251,7 @@ internal sealed class ConnectionsPage : View<ConnectionsViewModel>
 
     private Button Link(string text, Uri uri)
     {
-        var button = new Button { Content = text, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left, Foreground = Palette.Brush(Palette.AccentHover) }.Styled("ghost");
+        var button = new Button { Content = text, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left, Foreground = Palette.Brush(Palette.AccentHover) }.Styled("ghost").Named("Source");
         button.Click += async (_, _) =>
         {
             if (TopLevel.GetTopLevel(this) is { } top)

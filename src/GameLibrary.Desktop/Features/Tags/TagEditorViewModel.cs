@@ -110,10 +110,12 @@ internal sealed partial class TagEditorViewModel : ObservableObject
 {
     private const int MovesShown = 6;
     private readonly Workspace _workspace;
+    private readonly Action<TagRetune>? _retuned;
 
-    public TagEditorViewModel(Workspace workspace, TagSummary tag)
+    public TagEditorViewModel(Workspace workspace, TagSummary tag, Action<TagRetune>? retuned = null)
     {
         _workspace = workspace;
+        _retuned = retuned;
         Name = tag.Name;
         IsPersonal = tag.IsPersonal;
         Carried = $"On {Presentation.Count(tag.Games, "game")} you own{(tag.Games > tag.Examples.Count ? ", such as these" : string.Empty)}";
@@ -154,7 +156,7 @@ internal sealed partial class TagEditorViewModel : ObservableObject
     public void Suggest(Trait trait, TagLean lean) => Scales.Single(scale => scale.Trait == trait).Choose(lean);
 
     [RelayCommand(CanExecute = nameof(IsChanged))]
-    private Task Save() => SetAsync(Changes());
+    private Task Save() => SetAsync(Changes(), toAppsMeaning: false);
 
     [RelayCommand(CanExecute = nameof(IsChanged))]
     private void Cancel()
@@ -167,13 +169,32 @@ internal sealed partial class TagEditorViewModel : ObservableObject
     private Task Reset()
     {
         Cancel();
-        return SetAsync(Scales.ToDictionary(scale => scale.Trait, _ => (PersonalMeaning?)null));
+        return SetAsync(Scales.ToDictionary(scale => scale.Trait, _ => (PersonalMeaning?)null), toAppsMeaning: true);
     }
 
     private Dictionary<Trait, PersonalMeaning?> Changes() => Scales.Where(scale => scale.IsChanged).ToDictionary(scale => scale.Trait, scale => scale.Change);
 
-    private Task SetAsync(Dictionary<Trait, PersonalMeaning?> changes)
-        => _workspace.RunAsync(token => _workspace.Services.Tags.SetAsync(Name, changes, token));
+    /// <summary>Saves for every game at once, then shows the games that moved, worked out from the library as it was.</summary>
+    private async Task SetAsync(Dictionary<Trait, PersonalMeaning?> changes, bool toAppsMeaning)
+    {
+        var view = _workspace.View;
+        var preview = TagMeaningService.Preview(view, Name, changes);
+        if (await _workspace.TryRunAsync(token => _workspace.Services.Tags.SetAsync(Name, changes, token)))
+            _retuned?.Invoke(Retune(view, preview, toAppsMeaning));
+    }
+
+    private TagRetune Retune(LibraryView view, TagPreview preview, bool toAppsMeaning) => new(
+        Name,
+        toAppsMeaning,
+        preview.Games,
+        preview.ChangingSides,
+        [.. preview.Moves.Select(move =>
+        {
+            var (_, low, high) = ScaleViewModel.Poles(move.Trait);
+            var entry = view.Find(move.Game);
+            return new RetuneMove(move.Title, move.Trait, low, high, move.From, move.To,
+                entry is null ? null : _workspace.Services.Artwork.PathFor(entry), entry?.Artwork?.AccentArgb);
+        })]);
 
     private void UpdatePreview()
     {

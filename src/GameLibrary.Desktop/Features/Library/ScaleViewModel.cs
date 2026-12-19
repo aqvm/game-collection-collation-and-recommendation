@@ -42,6 +42,9 @@ internal sealed partial class ScaleViewModel : ObservableObject
 
     public Trait Trait { get; }
 
+    /// <summary>Which scale of which game this is.</summary>
+    public object Key => (_game, Trait);
+
     public string Name { get; }
 
     public string Low { get; }
@@ -50,6 +53,10 @@ internal sealed partial class ScaleViewModel : ObservableObject
 
     /// <summary>From 0 (fully the first pole) to 1 (fully the second).</summary>
     public double Position { get; }
+
+    public bool LeansLow => !IsGuess && Position < 0.45;
+
+    public bool LeansHigh => !IsGuess && Position > 0.55;
 
     public bool IsCorrected { get; }
 

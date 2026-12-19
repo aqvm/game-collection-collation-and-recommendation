@@ -4,9 +4,11 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using GameLibrary.Desktop.Controls;
 using GameLibrary.Desktop.Design;
 using GameLibrary.Desktop.Markup;
+using GameLibrary.Desktop.Tactile;
 
 namespace GameLibrary.Desktop.Features.Library;
 
@@ -16,15 +18,31 @@ namespace GameLibrary.Desktop.Features.Library;
 /// </summary>
 internal sealed class GameDetailView : View<GameDetailViewModel>
 {
+    /// <summary>Faster than this is leafing through games, where every arrival would hide what the person is looking for.</summary>
+    private const int Leafing = 260;
+
+    private readonly Panel _surface;
+    private readonly Tilt _tilt;
+    private readonly StackPanel _body;
+    private readonly ScrollViewer _scroll;
+    private readonly Entrance _entrance;
+    private Domain.GameId? _shown;
+    private long _shownAt;
+
     public GameDetailView()
     {
         var glow = new Border { Height = 260, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false }
             .Bound(Border.BackgroundProperty, B(vm => vm.Accent, Glow));
 
-        var cover = new CoverView { CornerRadius = Radius.Medium, MonogramSize = 40, BoxShadow = Shadows.Lifted }
+        _entrance = new Entrance(this);
+        Cover = new CoverView { CornerRadius = Radius.Medium, MonogramSize = 40, BoxShadow = Shadows.Lifted }
             .Bound(CoverView.SourceProperty, B(vm => vm.CoverPath))
             .Bound(CoverView.TitleProperty, B(vm => vm.Title))
-            .Bound(CoverView.AccentProperty, B(vm => vm.Accent));
+            .Bound(CoverView.AccentProperty, B(vm => vm.Accent))
+            .Named("DetailCover");
+        _surface = new Panel { Children = { Cover } };
+        _tilt = new Tilt(_surface, Radius.Medium);
+        _surface.Children.Add(_tilt.Light);
 
         var identity = Ui.Column(Space.S,
             Ui.Text(null, "title", "wrap").Bound(TextBlock.TextProperty, B(vm => vm.Title)).Named("DetailTitle"),
@@ -76,11 +94,8 @@ internal sealed class GameDetailView : View<GameDetailViewModel>
 
         var scales = Parts.Section("How it plays",
             Ui.Text(null, "caption", "wrap").Bound(TextBlock.TextProperty, B(vm => vm.ResearchStatus)),
-            new ItemsControl
-            {
-                ItemsPanel = new FuncTemplate<Panel?>(() => new StackPanel { Spacing = Space.L }),
-                ItemTemplate = Ui.Template<ScaleViewModel>(_ => new ScaleView()),
-            }.Bound(ItemsControl.ItemsSourceProperty, B(vm => vm.Scales)).Named("Scales"),
+            new SteadyList(() => new ScaleView()) { Spacing = Space.L }
+                .Bound(SteadyList.ItemsSourceProperty, B(vm => vm.Scales)).Named("Scales"),
             new ItemsControl
             {
                 ItemsPanel = new FuncTemplate<Panel?>(() => new WrapPanel { ItemSpacing = Space.M }),
@@ -100,7 +115,7 @@ internal sealed class GameDetailView : View<GameDetailViewModel>
             {
                 ItemsPanel = new FuncTemplate<Panel?>(() => new StackPanel { Spacing = 2 }),
                 ItemTemplate = Ui.Template<RelatedGameViewModel>(item => Ui.Columns("*,Auto,Auto",
-                    new Button { Content = Ui.Text(item.Description, "wrap"), Command = item.Open, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(Space.S, 4) }.Styled("ghost"),
+                    new Button { Content = Ui.Text(item.Description, "wrap"), Command = item.Open, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(Space.S, 4) }.Styled("ghost").Named("RelatedGame"),
                     Ui.IconButton(Icons.Close, "Remove this relationship", item.Remove, classes: "ghost"))),
             }.Bound(ItemsControl.ItemsSourceProperty, B(vm => vm.Related)).VisibleWhen((GameDetailViewModel vm) => vm.HasRelated),
             Ui.Row(Space.S,
@@ -117,8 +132,8 @@ internal sealed class GameDetailView : View<GameDetailViewModel>
             Ui.Button(Icons.Undo, "Restore from purgatory", classes: ["primary", "small"]).Bound(Button.CommandProperty, B(vm => vm.RestoreFromPurgatoryCommand))
                 .VisibleWhen((GameDetailViewModel vm) => vm.IsExcluded));
 
-        var body = Ui.Column(Space.XL,
-            new AspectBox { Child = cover },
+        _body = Ui.Column(Space.XL,
+            new AspectBox { Child = _surface },
             identity,
             suggestion,
             status,
@@ -127,16 +142,62 @@ internal sealed class GameDetailView : View<GameDetailViewModel>
             copies,
             related,
             purgatory);
-        body.Margin = new Thickness(Space.XL, Space.XL, Space.XL, Space.XXL);
+        _body.Margin = new Thickness(Space.XL, Space.XL, Space.XL, Space.XXL);
+        _scroll = new ScrollViewer { Content = _body, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 
         Content = new Panel
         {
             Children =
             {
                 glow,
-                new ScrollViewer { Content = body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled },
+                _scroll,
             },
         };
+    }
+
+    public CoverView Cover { get; }
+
+    /// <summary>What to hide while the cover is still on its way here.</summary>
+    public Control CoverSurface => _surface;
+
+    /// <summary>The cover has arrived: it thumps into place.</summary>
+    public void Land()
+    {
+        Sound.Play(Cue.Land);
+        _tilt.Knock(1.5);
+        var accent = ViewModel?.Accent is { } argb ? Color.FromUInt32(argb) : Palette.AccentHover;
+        SparkLayer.From(_surface, new Rect(_surface.Bounds.Size), Impact.Grand, Palette.Lighter(accent));
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        // The same game is shown afresh after every change to it. Only another game arrives.
+        if (ViewModel is not { } vm || vm.Id == _shown)
+            return;
+        var now = Environment.TickCount64;
+        var isLeafing = now - _shownAt < Leafing;
+        (_shown, _shownAt) = (vm.Id, now);
+        _scroll.Offset = default;
+        if (isLeafing)
+        {
+            _entrance.Finish();
+            return;
+        }
+        if (this.IsAttachedToVisualTree())
+            Arrive();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Arrive();
+    }
+
+    private void Arrive()
+    {
+        _tilt.Knock();
+        _entrance.Play(_body.Children.Skip(1), new Vector(46, 0), delay: 0.05);
     }
 
     /// <summary>A soft wash of the cover's colour at the top of the pane.</summary>
@@ -218,15 +279,17 @@ internal sealed class ScaleView : View<ScaleViewModel>
 {
     public ScaleView()
     {
-        var heading = Ui.Columns("*,Auto,Auto",
-            Ui.Text(null, "strong").Bound(TextBlock.TextProperty, B(vm => vm.Name)),
-            Ui.Text(null, "caption", "faint").Bound(TextBlock.TextProperty, B(vm => vm.Certainty))
-                .Also(text => { text.VerticalAlignment = VerticalAlignment.Center; text.Margin = new Thickness(0, 0, Space.S, 0); }).Cell(column: 1),
-            Ui.Button("Correct", classes: ["ghost", "small"]).Bound(Button.CommandProperty, B(vm => vm.EditCommand))
-                .Tip("Move this game along the scale yourself").Named("CorrectScale")
-                .VisibleWhen((ScaleViewModel vm) => vm.IsReading).Cell(column: 2));
+        // Everything about the scale stays together on the left. Anything at the right of this line would look
+        // like the scale's far end.
+        var about = Ui.Row(Space.S,
+            Ui.Text(null, "overline").Bound(TextBlock.TextProperty, B(vm => vm.Name, name => name?.ToUpperInvariant())),
+            Ui.Text(null, "caption", "faint").Bound(TextBlock.TextProperty, B(vm => vm.Certainty)),
+            Ui.Button(Parts.LinkText("Correct"), classes: ["link"]).Bound(Button.CommandProperty, B(vm => vm.EditCommand))
+                .Labelled("Correct").Tip("Move this game along the scale yourself").Named("CorrectScale")
+                .VisibleWhen((ScaleViewModel vm) => vm.IsReading));
 
         var bar = new ScaleBar()
+            .Bound(ScaleBar.KeyProperty, B(vm => vm.Key))
             .Bound(ScaleBar.ValueProperty, B(vm => vm.Position))
             .Bound(ScaleBar.IsGuessProperty, B(vm => vm.IsGuess))
             .Bound(ScaleBar.IsCorrectedProperty, B(vm => vm.IsCorrected))
@@ -238,20 +301,12 @@ internal sealed class ScaleView : View<ScaleViewModel>
             .VisibleWhen((ScaleViewModel vm) => vm.IsEditing);
 
         var poles = Ui.Columns("*,*",
-            Ui.Text(null, "caption", "faint").Bound(TextBlock.TextProperty, B(vm => vm.Low)),
-            Ui.Text(null, "caption", "faint").Bound(TextBlock.TextProperty, B(vm => vm.High))
+            Pole().Bound(TextBlock.TextProperty, B(vm => vm.Low)).Bound(TextBlock.ForegroundProperty, B(vm => vm.LeansLow, PoleBrush)),
+            Pole().Bound(TextBlock.TextProperty, B(vm => vm.High)).Bound(TextBlock.ForegroundProperty, B(vm => vm.LeansHigh, PoleBrush))
                 .Also(text => text.HorizontalAlignment = HorizontalAlignment.Right).Cell(column: 1));
 
-        var reasons = new ItemsControl
-        {
-            ItemTemplate = Ui.Template<ScaleReason>(reason => Ui.Row(Space.XS,
-                reason.OpenTag is { } open
-                    ? Ui.Button(
-                        Ui.Text(reason.Description).Also(text => text.TextDecorations = [new TextDecoration { Location = TextDecorationLocation.Underline, Stroke = Palette.Brush(Palette.TextFaint) }]),
-                        open, classes: ["link"]).Labelled(reason.Description).Tip("See what this tag means, and change it")
-                    : Ui.Text(reason.Description, "caption"),
-                Ui.Text($"· {reason.Toward}", "caption", "faint"))),
-        }.Bound(ItemsControl.ItemsSourceProperty, B(vm => vm.Reasons))
+        var reasons = new SteadyList(ReasonRow)
+            .Bound(SteadyList.ItemsSourceProperty, B(vm => vm.Reasons))
             .VisibleWhen((ScaleViewModel vm) => vm.ShowsReasons);
 
         var editing = Ui.Row(Space.XS,
@@ -261,8 +316,29 @@ internal sealed class ScaleView : View<ScaleViewModel>
                 .VisibleWhen((ScaleViewModel vm) => vm.IsCorrected).Named("ResetScale"))
             .VisibleWhen((ScaleViewModel vm) => vm.IsEditing);
 
-        Content = Ui.Column(Space.XS, heading, bar, slider, poles, reasons, editing);
+        Content = Ui.Column(Space.XS, about, poles, bar, slider, reasons, editing);
     }
+
+    /// <summary>One reason for a place on the scale: a tag opens its meaning, anything else is plain words. Bound, so it is kept.</summary>
+    private static StackPanel ReasonRow()
+    {
+        var link = new TextBlock().Also(text => text.TextDecorations = [new TextDecoration { Location = TextDecorationLocation.Underline, Stroke = Palette.Brush(Palette.TextFaint) }])
+            .Bound(TextBlock.TextProperty, Bindings.Of((ScaleReason reason) => reason.Description));
+        return Ui.Row(Space.XS,
+            new Button { Content = link }.Styled("link")
+                .Bound(Button.CommandProperty, Bindings.Of((ScaleReason reason) => reason.OpenTag))
+                .Bound(Avalonia.Automation.AutomationProperties.NameProperty, Bindings.Of((ScaleReason reason) => reason.Description))
+                .Tip("See what this tag means, and change it")
+                .Bound(IsVisibleProperty, Bindings.Of((ScaleReason reason) => reason.OpenTag, open => open is not null)),
+            Ui.Text(null, "caption").Bound(TextBlock.TextProperty, Bindings.Of((ScaleReason reason) => reason.Description))
+                .Bound(IsVisibleProperty, Bindings.Of((ScaleReason reason) => reason.OpenTag, open => open is null)),
+            Ui.Text(null, "caption", "faint").Bound(TextBlock.TextProperty, Bindings.Of((ScaleReason reason) => reason.Toward, toward => $"· {toward}")));
+    }
+
+    private static TextBlock Pole() => Ui.Text(null, "strong");
+
+    /// <summary>The end a game leans toward is bright, so the answer can be read without studying the bar.</summary>
+    private static IImmutableSolidColorBrush PoleBrush(bool leans) => Palette.Brush(leans ? Palette.Text : Palette.TextFaint);
 }
 
 /// <summary>The pane when several games are selected: decisions applied to all of them at once.</summary>
@@ -289,5 +365,7 @@ internal sealed class BulkActionsView : View<BulkActionsViewModel>
             Ui.Button("Clear selection", classes: ["ghost", "small"]).Bound(Button.CommandProperty, B(vm => vm.ClearSelectionCommand)));
         body.Margin = new Thickness(Space.XL);
         Content = new ScrollViewer { Content = body };
+        var entrance = new Entrance(this);
+        AttachedToVisualTree += (_, _) => entrance.Play(body.Children, new Vector(46, 0));
     }
 }

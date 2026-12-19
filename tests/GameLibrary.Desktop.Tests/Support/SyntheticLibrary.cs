@@ -186,6 +186,9 @@ internal sealed class FakeSteam : ISteamApiFactory, ISteamApi
 {
     public string? RejectKey { get; set; }
 
+    /// <summary>Games bought since the account was first synced.</summary>
+    public List<ObservedCopy> Bought { get; } = [];
+
     public ISteamApi Create(string apiKey) => apiKey == RejectKey ? new Rejecting() : this;
 
     public Task<string> ResolveProfileAsync(string profile, CancellationToken cancellationToken) => Task.FromResult(SyntheticLibrary.SteamId);
@@ -196,7 +199,7 @@ internal sealed class FakeSteam : ISteamApiFactory, ISteamApi
                 game.AppId.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 game.Title,
                 game.Minutes,
-                game.DaysSincePlayed is { } days ? SyntheticLibrary.Now.AddDays(-days) : null))],
+                game.DaysSincePlayed is { } days ? SyntheticLibrary.Now.AddDays(-days) : null)), .. Bought],
             SyntheticLibrary.Now, "{}"));
 
     public Task<AchievementProgress?> GetAchievementsAsync(string steamId, string appId, CancellationToken cancellationToken)

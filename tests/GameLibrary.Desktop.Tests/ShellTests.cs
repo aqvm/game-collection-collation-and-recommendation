@@ -119,6 +119,8 @@ public sealed class ShellTests
         var library = session.Shell.Library!;
         Dictionary<string, Point> Positions() => session.All<GameCardView>()
             .ToDictionary(card => ((GameCardViewModel)card.DataContext!).Title + card.GetHashCode(), card => card.TranslatePoint(default, session.Window)!.Value);
+        // The cards are dealt in as the page opens, so first they must all have arrived.
+        await session.SettleAsync(() => session.All<GameCardView>().All(card => card.RenderTransform!.Value == Matrix.Identity));
         var before = Positions();
 
         library.Select(library.Items[0], SelectionGesture.Replace);

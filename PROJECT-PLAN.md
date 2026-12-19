@@ -22,12 +22,12 @@
 | Area | Status | Next decision or result |
 |---|---|---|
 | Product discovery | Complete for initial planning | Validate assumptions with working software |
-| Repository | Sprint 2 rewrite on `sprint-2-identity-and-backlog` (pre-rewrite work kept on `backup/sprint-2-before-rewrite`) | Live Steam demo, then promote |
-| UI stack | Avalonia 12, code-only (ADR-006), with headless UI tests and screenshots | Screen-reader pass and large-library measurement |
-| First connector | Steam import, offline cache, and fixture tests implemented | Live-account demo remains unverified |
+| Repository | Sprints 0–4 merged to `main`; tag meanings in review; Sprint 5 on `sprint-5-feel` | [Close Sprint 5](docs/Sprints.md#closing-sprint-5), then missing DLC |
+| UI stack | Avalonia 12, code-only (ADR-006), with headless UI tests and screenshots | Screen-reader pass and real-window frame time |
+| First connector | Steam import, offline cache, and fixture tests implemented; used on a real library | DLC ownership is unproven (Sprint 6 gate) |
 | Epic and GOG | Unproven | Complete documented feasibility investigations |
 | Manual ownership and identity | JSON import with preview, manual entry, reversible merge/split/keep-separate, relationships, explained backlog | See the [rewrite assessment](docs/research/sprint-2-rewrite.md) |
-| Recommendation system | Designed conceptually; not implemented | Sprint 3 metadata evidence and provider evaluation, then baseline scoring |
+| Recommendation system | Researched traits, personal tag meanings and an explained one-game pick on Tonight | Credited play does not change scores yet |
 
 ## Product outcomes
 

@@ -37,6 +37,22 @@ internal sealed class AspectBox : Decorator
     }
 }
 
+/// <summary>What a cover looks like at this moment, to be drawn somewhere else.</summary>
+internal sealed record CoverPicture(IImage? Image, IBrush? Background)
+{
+    public void Draw(DrawingContext context, Rect area)
+    {
+        if (Background is not null)
+            context.DrawRectangle(Background, null, area);
+        if (Image is not { Size: { Width: > 0, Height: > 0 } size } image)
+            return;
+        // Fills the area and crops what does not fit, as the cover itself does.
+        var scale = Math.Max(area.Width / size.Width, area.Height / size.Height);
+        var shown = new Size(area.Width / scale, area.Height / scale);
+        context.DrawImage(image, new Rect(new Point((size.Width - shown.Width) / 2, (size.Height - shown.Height) / 2), shown), area);
+    }
+}
+
 /// <summary>
 /// A game's cover. Until (or unless) the image is available it shows the title's initials over a gradient
 /// tinted by the cover's colour, so a missing cover still looks deliberate. The image fades in when ready.
@@ -55,6 +71,8 @@ internal sealed class CoverView : Border
     private readonly Image _image;
     private readonly TextBlock _monogram;
     private int _generation;
+    private Timeline? _flip;
+    private GameId? _placeholder;
 
     public CoverView()
     {
@@ -68,7 +86,6 @@ internal sealed class CoverView : Border
             LetterSpacing = 1,
         };
         _image = new Image { Stretch = Stretch.UniformToFill, Opacity = 0 };
-        _image.Animate(() => [Motion.Double(OpacityProperty, Motion.Gentle)]);
         Child = new Panel { Children = { _monogram, _image } };
         Paint();
     }
@@ -104,11 +121,17 @@ internal sealed class CoverView : Border
         set => SetValue(MonogramSizeProperty, value);
     }
 
+    internal bool IsFlipping => _flip?.IsPlaying == true;
+
+    public CoverPicture Picture => new(_image.Source, Background);
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
         if (change.Property == SourceProperty)
             _ = LoadAsync(Source);
+        else if (change.Property == GameProperty && string.IsNullOrEmpty(Source))
+            _placeholder = Game;
         else if (change.Property == TitleProperty || change.Property == AccentProperty || change.Property == MonogramSizeProperty)
             Paint();
     }
@@ -134,17 +157,45 @@ internal sealed class CoverView : Border
     private async Task LoadAsync(string? source)
     {
         var generation = ++_generation;
-        _image.Opacity = 0;
+        _flip?.Stop();
+        _image.IsVisible = true;
+        _image.RenderTransform = null;
+        _monogram.RenderTransform = null;
+        _monogram.Opacity = 1;
+        _image.Jump(OpacityProperty, 0);
         _image.Source = null;
         if (string.IsNullOrEmpty(source))
+        {
+            _placeholder = Game;
             return;
+        }
+        var discover = IsLoaded && Bounds.Width > 0 && Game == _placeholder && Game.HasValue;
+        _placeholder = null;
 
         var cover = await CoverImages.LoadAsync(source);
         if (generation != _generation || cover is null)
             return;
 
         _image.Source = cover.Bitmap;
-        _image.Opacity = 1;
+        _image.Toward(OpacityProperty, 1);
+        if (discover && Motion.IsEnabled && IsLoaded)
+        {
+            Sound.Play(Cue.Flip);
+            var turn = new ScaleTransform();
+            _monogram.RenderTransform = _image.RenderTransform = turn;
+            (_flip ??= new Timeline(this)).Play(TimeSpan.FromMilliseconds(470), elapsed =>
+            {
+                var x = Math.Cos(Math.PI * elapsed.TotalMilliseconds / 470);
+                turn.ScaleX = Math.Abs(x);
+                _monogram.Opacity = x > 0 ? 1 : 0;
+                _image.IsVisible = x <= 0;
+            }, () =>
+            {
+                _image.IsVisible = true;
+                _image.RenderTransform = _monogram.RenderTransform = null;
+                _monogram.Opacity = 0;
+            });
+        }
         if (Accent is null)
         {
             SetCurrentValue(AccentProperty, cover.Accent.ToUInt32());
@@ -160,7 +211,7 @@ internal sealed class CoverView : Border
         .Select(word => char.ToUpperInvariant(word[0])));
 
     /// <summary>A stable, pleasant hue derived from the title, for games without a cover colour.</summary>
-    private static Color FromTitle(string? title)
+    internal static Color FromTitle(string? title)
     {
         var hash = 17u;
         foreach (var character in title ?? string.Empty)

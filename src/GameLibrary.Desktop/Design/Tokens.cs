@@ -46,6 +46,9 @@ internal static class Palette
         _ => Color.Parse("#7D8698"),
     };
 
+    /// <summary>Halfway to white: a colour as light, rather than as paint.</summary>
+    public static Color Lighter(Color color) => Color.FromRgb((byte)((color.R + 255) / 2), (byte)((color.G + 255) / 2), (byte)((color.B + 255) / 2));
+
     public static IImmutableSolidColorBrush Brush(Color color) => new ImmutableSolidColorBrush(color);
 
     public static IImmutableSolidColorBrush Brush(Color color, double opacity) => new ImmutableSolidColorBrush(color, opacity);

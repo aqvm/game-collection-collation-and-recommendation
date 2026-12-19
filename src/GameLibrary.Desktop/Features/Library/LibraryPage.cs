@@ -3,16 +3,19 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using GameLibrary.Desktop.Design;
 using GameLibrary.Desktop.Markup;
+using GameLibrary.Desktop.Tactile;
+using GameLibrary.Domain;
 
 namespace GameLibrary.Desktop.Features.Library;
 
 /// <summary>The library page: header and filters, the cover grid, and the selection's detail pane.</summary>
-internal sealed class LibraryPage : View<LibraryViewModel>
+internal sealed partial class LibraryPage : View<LibraryViewModel>
 {
     private const double CardWidth = 228;
     private const double CardText = 64;
@@ -23,9 +26,14 @@ internal sealed class LibraryPage : View<LibraryViewModel>
     private Size _cardSize = new(CardWidth, CardWidth / CoverRatio + CardText);
     private int _columns = 1;
 
+    /// <summary>Where each card on screen was drawn before the list changed, so it can glide from there.</summary>
+    private Dictionary<GameId, Point> _before = [];
+    private bool _dealing;
+
     private readonly ItemsRepeater _grid;
     private readonly ScrollViewer _scroller;
     private readonly TextBox _search;
+    private readonly Border _pane;
 
     public LibraryPage()
     {
@@ -35,14 +43,19 @@ internal sealed class LibraryPage : View<LibraryViewModel>
             PlaceholderText = "Search your library",
             InnerLeftContent = Icons.Glyph(Icons.Search, 14, Palette.Brush(Palette.TextFaint)).Also(icon => icon.Margin = new Thickness(10, 0, 0, 0)),
             InnerRightContent = Ui.Text("Ctrl+F", "caption", "faint").Also(text => { text.Margin = new Thickness(0, 0, 10, 0); text.VerticalAlignment = VerticalAlignment.Center; }),
-        }.Named("LibrarySearch").Labelled("Search your library").Bound(TextBox.TextProperty, B(vm => vm.Search, Avalonia.Data.BindingMode.TwoWay));
+        }.Named("LibrarySearch").Labelled("Search your library").Bound(TextBox.TextProperty, B(vm => vm.Search, Avalonia.Data.BindingMode.TwoWay))
+         .Bound(Tactile.Typing.FindsNothingProperty, B(vm => vm.IsEmpty));
 
         var sort = new ComboBox { ItemsSource = SortOption.All, MinWidth = 170 }
             .Labelled("Sort by")
             .Tip("Sort by")
             .Bound(SelectingItemsControl.SelectedItemProperty, B(vm => vm.Sort, Avalonia.Data.BindingMode.TwoWay));
 
-        var header = Parts.Header("Library", Ui.Text(null, "caption").Bound(TextBlock.TextProperty, B(vm => vm.Summary)), _search, sort);
+        var shuffle = Ui.IconButton(Icons.Shuffle, "Shuffle the library", classes: "subtle").Named("Shuffle")
+            .Bound(Button.CommandProperty, B(vm => vm.ShuffleCommand));
+
+
+        var header = Parts.Header("Library", Ui.Text(null, "caption").Bound(TextBlock.TextProperty, B(vm => vm.Summary)), _search, sort, shuffle);
 
         var scope = Ui.Row(2,
             ScopeButton("Library", LibraryScope.Library, B(vm => vm.InPurgatory, purgatory => !purgatory)),
@@ -58,9 +71,10 @@ internal sealed class LibraryPage : View<LibraryViewModel>
                 Content = Ui.Row(6,
                     filter.State is { } state ? Ui.Dot(Palette.For(state), 7) : null,
                     Ui.Text(filter.Label),
-                    Ui.Text(null, "faint").Bound(TextBlock.TextProperty, Bindings.Of((StateFilterViewModel f) => f.Count, count => count.ToString(System.Globalization.CultureInfo.CurrentCulture)))),
+                    Ui.Text(null, "faint").Bound(TextBlock.TextProperty, Bindings.Of((StateFilterViewModel f) => f.Count, count => count.ToString(System.Globalization.CultureInfo.CurrentCulture))).HopsWith(TextBlock.TextProperty)),
                 Command = filter.ChooseCommand,
-            }.Styled("chip").Bound(ToggleButton.IsCheckedProperty, Bindings.Of((StateFilterViewModel f) => f.IsSelected))
+            }.Styled("chip").Sparkling(filter.State is { } own ? Palette.For(own) : Palette.AccentHover)
+             .Bound(ToggleButton.IsCheckedProperty, Bindings.Of((StateFilterViewModel f) => f.IsSelected))
              .Bound(IsVisibleProperty, Bindings.Of((StateFilterViewModel f) => f.Count, count => count > 0 || filter.State is null))),
         }.Bound(ItemsControl.ItemsSourceProperty, B(vm => vm.StateFilters));
 
@@ -80,10 +94,24 @@ internal sealed class LibraryPage : View<LibraryViewModel>
         {
             Layout = _layout,
             ItemTemplate = new FuncDataTemplate<GameCardViewModel>((_, _) => new GameCardView(), supportsRecycling: true),
-            Margin = new Thickness(0, Space.XS, 0, Space.XL),
+            Margin = new Thickness(Space.XXL, Space.M + Space.XS, Space.XXL - 8, Space.XL),
+            ClipToBounds = false,
         }.Bound(ItemsRepeater.ItemsSourceProperty, B(vm => vm.Items));
         _grid.ContextRequested += OnContextRequested;
         _grid.ElementPrepared += (_, e) => (e.Element.Width, e.Element.Height) = (_cardSize.Width, _cardSize.Height);
+        // A card leaving the screen is given to another game, which must not inherit its journey.
+        _grid.ElementClearing += (_, e) =>
+        {
+            if (e.Element is not GameCardView card) return;
+            card.ShowPrevious(null);
+            card.ResetWind();
+            card.Tilt.Still();
+        };
+        _grid.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ItemsRepeater.ItemsSourceProperty)
+                Rearrange();
+        };
         _grid.SizeChanged += (_, e) => FitCards(e.NewSize.Width);
 
         _scroller = new ScrollViewer
@@ -91,9 +119,12 @@ internal sealed class LibraryPage : View<LibraryViewModel>
             Content = _grid,
             Focusable = true,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Padding = new Thickness(Space.XXL, 0, Space.XXL - 8, 0),
+            // The grid's own margin, not padding here, makes the room around it: what scrolls is cut off at the padding,
+            // and a card at the edge rises and leans past its place.
+            Margin = new Thickness(0, -Space.M, 0, 0),
         }.Named("LibraryGrid").Labelled("Games");
-        _scroller.KeyDown += OnGridKeyDown;
+        // On the way down, because a scroller answers the arrow keys itself before anyone listening to it hears of them.
+        _scroller.AddHandler(KeyDownEvent, OnGridKeyDown, RoutingStrategies.Tunnel);
         // Listening on the scroller (with a hit-testable background) lets a click between or below cards close the pane.
         _scroller.Background = Brushes.Transparent;
         _scroller.AddHandler(PointerPressedEvent, OnGridPressed, handledEventsToo: true);
@@ -114,7 +145,7 @@ internal sealed class LibraryPage : View<LibraryViewModel>
         close.VerticalAlignment = VerticalAlignment.Top;
         close.Margin = new Thickness(0, Space.M, Space.M, 0);
 
-        var pane = new Border
+        _pane = new Border
         {
             Width = 420,
             Background = Palette.Brush(Palette.Surface),
@@ -138,7 +169,8 @@ internal sealed class LibraryPage : View<LibraryViewModel>
             },
         }.Named("DetailPane");
 
-        Content = Ui.Columns("*,Auto", main, pane);
+        Content = new Panel { Children = { _glow, Ui.Columns("*,Auto", main, _pane) } };
+        InstallReactions();
     }
 
     /// <summary>
@@ -200,7 +232,14 @@ internal sealed class LibraryPage : View<LibraryViewModel>
         if (TopLevel.GetTopLevel(this) is { } top)
             top.KeyDown += OnWindowKeyDown;
         if (ViewModel is { } vm)
+        {
             vm.PropertyChanged += OnViewModelChanged;
+            vm.PropertyChanging += OnViewModelChanging;
+            _watched = vm;
+            vm.Shuffling += Gather;
+        }
+        Illuminate();
+        Post(Rearrange);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -208,15 +247,76 @@ internal sealed class LibraryPage : View<LibraryViewModel>
         base.OnDetachedFromVisualTree(e);
         if (TopLevel.GetTopLevel(this) is { } top)
             top.KeyDown -= OnWindowKeyDown;
-        if (ViewModel is { } vm)
+        if (_watched is { } vm)
+        {
+            vm.Shuffling -= Gather;
             vm.PropertyChanged -= OnViewModelChanged;
+            vm.PropertyChanging -= OnViewModelChanging;
+        }
+        _watched = null;
+        _shuffle.Stop();
+    }
+
+    private void OnViewModelChanging(object? sender, System.ComponentModel.PropertyChangingEventArgs e)
+    {
+        if (e.PropertyName == nameof(LibraryViewModel.Items))
+            _before = Cards().ToDictionary(card => card.Game, card => card.Place + card.View.Tilt.Away);
+    }
+
+    /// <summary>The cards on screen, and where each belongs there. Cards kept for reuse are not on screen.</summary>
+    private IEnumerable<(GameCardView View, GameId Game, Point Place)> Cards()
+    {
+        foreach (var child in _grid.Children)
+        {
+            if (child is not GameCardView { DataContext: GameCardViewModel game } view || _grid.GetElementIndex(view) < 0)
+                continue;
+            var place = view.Bounds.Position - (_scroller?.Offset ?? default);
+            if (place.Y > -view.Bounds.Height && place.Y < _scroller?.Viewport.Height + view.Bounds.Height)
+                yield return (view, game.Id, place);
+        }
+    }
+
+    /// <summary>The list changed: cards still on screen glide to their new places, and new ones are dealt in.</summary>
+    private void Rearrange()
+    {
+        var (before, dealing) = (_before, _dealing);
+        (_before, _dealing) = ([], false);
+        if (!Motion.IsEnabled || !this.IsAttachedToVisualTree() || _scroller is null)
+            return;
+        if (_shuffle.IsPlaying)
+        {
+            _shuffle.Stop();
+            foreach (var card in Cards())
+            {
+                card.View.ShowPrevious(null);
+                card.View.Tilt.Still();
+            }
+        }
+        _scroller.UpdateLayout();
+        if (dealing)
+        {
+            Riffle();
+            return;
+        }
+        var dealt = 0;
+        foreach (var (view, game, place) in Cards().OrderBy(card => card.Place.Y).ThenBy(card => card.Place.X).ToList())
+        {
+            if (!before.TryGetValue(game, out var was))
+                view.Tilt.Deal(TimeSpan.FromMilliseconds(Math.Min(18 * dealt++, 400)), new Vector(0, 40));
+            else if ((Vector)(was - place) is { Length: > 0.5 } away)
+                view.Tilt.GlideFrom(away);
+        }
     }
 
     private void OnViewModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(LibraryViewModel.Detail) or nameof(LibraryViewModel.InPurgatory)) Illuminate();
+        if (e.PropertyName == nameof(LibraryViewModel.Bulk) && ViewModel?.HasBulk == true) Wave();
         if (e.PropertyName == nameof(LibraryViewModel.FocusIndex) && ViewModel is { FocusIndex: >= 0 } vm)
             Post(() => BringIntoView(vm.FocusIndex));
     }
+
+    private LibraryViewModel? _watched;
 
     private static void Post(Action action) => Avalonia.Threading.Dispatcher.UIThread.Post(action, Avalonia.Threading.DispatcherPriority.Background);
 
@@ -269,6 +369,7 @@ internal sealed class LibraryPage : View<LibraryViewModel>
         };
         if (delta is { } move)
         {
+            Sound.Play(Cue.Pick);
             BringIntoView(vm.Move(move, extend));
             e.Handled = true;
         }
@@ -329,8 +430,23 @@ internal sealed class LibraryPage : View<LibraryViewModel>
         var gesture = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? SelectionGesture.Extend
             : e.KeyModifiers.HasFlag(KeyModifiers.Control) ? SelectionGesture.Toggle
             : SelectionGesture.Replace;
+        var shown = vm.Detail?.Id;
         vm.Select(card, gesture);
         _scroller.Focus();
+        if (!point.Properties.IsLeftButtonPressed || (e.Source as Visual)?.FindAncestorOfType<GameCardView>(includeSelf: true) is not { } view)
+            return;
+        Ripple(view);
+        SparkLayer.At(view, e.GetPosition(view), Impact.Firm, card.Accent is { } argb ? Palette.Lighter(Color.FromUInt32(argb)) : Palette.AccentHover);
+        if (vm.Detail is { } detail && detail.Id != shown)
+            FlyToPane(view);
+    }
+
+    /// <summary>The clicked cover itself travels to the pane, so it is plain where the pane's game came from.</summary>
+    private void FlyToPane(GameCardView card)
+    {
+        _pane.UpdateLayout();
+        if (_pane.GetVisualDescendants().OfType<GameDetailView>().FirstOrDefault(view => view.IsEffectivelyVisible) is { } detail)
+            FlightLayer.Fly(card.Cover, detail.Cover, detail.CoverSurface, detail.Land);
     }
 
     private static GameCardViewModel? CardAt(object? source)
@@ -341,6 +457,13 @@ internal sealed class LibraryPage : View<LibraryViewModel>
     {
         if (ViewModel is not { } vm || CardAt(e.Source) is null)
             return;
+        var menu = Actions(vm);
+        menu.Open(e.Source as Control ?? this);
+        e.Handled = true;
+    }
+
+    internal static ContextMenu Actions(LibraryViewModel vm)
+    {
         var menu = new ContextMenu();
         if (vm.Detail is { } detail)
         {
@@ -380,8 +503,8 @@ internal sealed class LibraryPage : View<LibraryViewModel>
             }
         }
 
-        menu.Open(e.Source as Control ?? this);
-        e.Handled = true;
+        MenuFeedback.Dress(menu);
+        return menu;
     }
 
     private static MenuItem LifecycleMenu(IReadOnlyList<LifecycleOption> options)

@@ -18,6 +18,13 @@ public sealed class RecommendationService(IRecommendationStore store, LibrarySta
         return RecommendationPolicy.Recommend(view.Candidates, request, view.Feedback, time.GetUtcNow());
     }
 
+    /// <summary>The up-to-date reasons for a game already shown, whether or not it would still be chosen.</summary>
+    public Recommendation? Explain(GameId game, TonightRequest request)
+    {
+        var view = library.Current;
+        return RecommendationPolicy.Explain(game, view.Candidates, request, view.Feedback, time.GetUtcNow());
+    }
+
     public Task<Change> AcceptAsync(RecommendationResult result, TonightRequest request, CancellationToken cancellationToken = default)
         => AnswerAsync(result, request, RecommendationDecision.Accepted, title => $"{title} it is. Enjoy!", cancellationToken);
 

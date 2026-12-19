@@ -13,10 +13,12 @@ internal sealed record CandidateSide(GameId Id, string Title, string Platforms, 
 internal sealed partial class CandidateViewModel
 {
     private readonly Workspace _workspace;
+    private readonly Action _deciding;
 
-    public CandidateViewModel(Workspace workspace, IdentityCandidate candidate)
+    public CandidateViewModel(Workspace workspace, IdentityCandidate candidate, Action? deciding = null)
     {
         _workspace = workspace;
+        _deciding = deciding ?? (() => { });
         First = Side(workspace, workspace.View[candidate.First]);
         Second = Side(workspace, workspace.View[candidate.Second]);
         Confidence = candidate.Match.Confidence;
@@ -58,13 +60,19 @@ internal sealed partial class CandidateViewModel
 
     /// <summary>Merges the second game into the first, which keeps its title.</summary>
     [RelayCommand]
-    private Task MergeIntoFirst() => _workspace.RunAsync(token => _workspace.Services.Identity.MergeAsync(Second.Id, First.Id, token));
+    private Task MergeIntoFirst() => Decide(token => _workspace.Services.Identity.MergeAsync(Second.Id, First.Id, token));
+
+    private Task Decide(Func<CancellationToken, Task<GameLibrary.Application.Curation.Change>> decision)
+    {
+        _deciding();
+        return _workspace.RunAsync(decision);
+    }
 
     [RelayCommand]
-    private Task MergeIntoSecond() => _workspace.RunAsync(token => _workspace.Services.Identity.MergeAsync(First.Id, Second.Id, token));
+    private Task MergeIntoSecond() => Decide(token => _workspace.Services.Identity.MergeAsync(First.Id, Second.Id, token));
 
     [RelayCommand]
-    private Task KeepSeparate() => _workspace.RunAsync(token => _workspace.Services.Identity.KeepSeparateAsync(First.Id, Second.Id, token));
+    private Task KeepSeparate() => Decide(token => _workspace.Services.Identity.KeepSeparateAsync(First.Id, Second.Id, token));
 
     /// <summary>Different games that belong together, such as an original and its remaster.</summary>
     [RelayCommand]
@@ -88,7 +96,7 @@ internal sealed partial class CandidateViewModel
         if (picked?.Relationship is not { } relationship)
             return;
         var (from, to) = relationship.CurrentIsFrom ? (First.Id, Second.Id) : (Second.Id, First.Id);
-        await _workspace.RunAsync(token => _workspace.Services.Curation.RelateAsync(from, to, relationship.Kind, token));
+        await Decide(token => _workspace.Services.Curation.RelateAsync(from, to, relationship.Kind, token));
     }
 }
 
@@ -123,6 +131,7 @@ internal sealed partial class DecisionViewModel(Workspace workspace, IdentityDec
 internal sealed partial class DuplicatesViewModel : ObservableObject
 {
     private readonly Workspace _workspace;
+    private bool _deciding;
 
     public DuplicatesViewModel(Workspace workspace)
     {
@@ -149,10 +158,20 @@ internal sealed partial class DuplicatesViewModel : ObservableObject
     private void Refresh()
     {
         var view = _workspace.View;
+        var had = Candidates.Count;
         Candidates = [.. view.IdentityCandidates
             .OrderByDescending(candidate => candidate.Match.Confidence)
             .ThenBy(candidate => view[candidate.First].Title, StringComparer.CurrentCultureIgnoreCase)
-            .Select(candidate => new CandidateViewModel(_workspace, candidate))];
+            .Select(candidate => new CandidateViewModel(_workspace, candidate, () => _deciding = true))];
+        if (_deciding && had != Candidates.Count)
+        {
+            _deciding = false;
+            // The person just decided the last one: the queue is clear. It waits for a merge's own moment to finish.
+            if (had > 0 && Candidates.Count == 0)
+                Avalonia.Threading.DispatcherTimer.RunOnce(
+                    () => _workspace.Mark(new Moment(MomentKind.AllClear, "All clear: no duplicates left", Design.Palette.Positive)),
+                    TimeSpan.FromSeconds(!Design.Motion.IsEnabled ? 0.2 : Design.Motion.Deranged ? 2.2 : 1.2));
+        }
         History = [.. view.Decisions
             .OrderByDescending(decision => decision.DecidedAt)
             .Take(50)

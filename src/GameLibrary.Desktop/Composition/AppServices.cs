@@ -22,6 +22,8 @@ namespace GameLibrary.Desktop.Composition;
 /// <summary>Seams the composition root leaves open, so tests and the sandbox can stand in for the outside world.</summary>
 internal sealed record AppOptions
 {
+    public AppSettings? InitialSettings { get; init; }
+
     public TimeProvider Time { get; init; } = TimeProvider.System;
 
     /// <summary>Replaces the real Steam Web API, for example with a fake in UI tests.</summary>

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GameLibrary.Application.Activity;
@@ -6,6 +7,7 @@ using GameLibrary.Application.Import;
 using GameLibrary.Application.Ports;
 using GameLibrary.Application.Research;
 using GameLibrary.Application.Steam;
+using GameLibrary.Desktop.Design;
 using GameLibrary.Desktop.Shell;
 using GameLibrary.Domain;
 
@@ -40,6 +42,7 @@ internal sealed record ImportLine(string Record, string Title, string Action, st
 /// </summary>
 internal sealed partial class ConnectionsViewModel : ObservableObject
 {
+    private static readonly Color SteamBlue = Color.Parse("#66C0F4");
     private readonly Workspace _workspace;
     private ImportPreview? _preview;
 
@@ -131,6 +134,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
             IsEditingSteam = false;
             await LoadAsync();
             _workspace.Notifications.Show("Steam is connected. Syncing your library now.", ToastKind.Success);
+            _workspace.Mark(new Moment(MomentKind.Connected, "Steam connected", SteamBlue));
             await Sync();
         }
         catch (SteamKeyRejectedException)
@@ -160,11 +164,24 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     private async Task Sync()
     {
         IsSyncing = true;
+        var first = Steam?.LastSync is null;
+        var before = _workspace.View.Entries.Count;
         var result = await _workspace.Services.Steam.SyncAsync();
         if (result.State == ActivityState.Failed)
             _workspace.Notifications.Show(result.Detail ?? "The sync failed.", ToastKind.Error);
         else if (result.State == ActivityState.Completed)
-            _workspace.Notifications.Show("Steam sync finished.", ToastKind.Success);
+        {
+            // Asked for by the person, so arriving games get their moment. A sync with nothing new stays quiet.
+            var arrived = Math.Max(0, _workspace.View.Entries.Count - before);
+            _workspace.Notifications.Show(arrived switch
+            {
+                0 => "Steam sync finished. Nothing new.",
+                1 => "Steam sync finished. 1 new game.",
+                _ => $"Steam sync finished. {arrived:N0} new games.",
+            }, ToastKind.Success);
+            if (arrived > 0)
+                _workspace.Mark(new Moment(MomentKind.Arrival, first ? "{0} games arrived from Steam" : arrived == 1 ? "{0} new game" : "{0} new games", SteamBlue, arrived));
+        }
     }
 
     [RelayCommand]
@@ -248,6 +265,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
             (IgdbClientId, IgdbSecret) = (string.Empty, string.Empty);
             await LoadIgdbAsync();
             _workspace.Notifications.Show("IGDB is connected. Researching your games with it now.", ToastKind.Success);
+            _workspace.Mark(new Moment(MomentKind.Connected, "IGDB connected", Color.Parse("#9147FF")));
             _ = ResearchWithIgdbAsync();
         }
         catch (IgdbCredentialsRejectedException)
@@ -348,6 +366,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
             ManualState = States[0];
             if (_workspace.View.Entries.FirstOrDefault(game => game.Title == added && game.Copies.Any(copy => copy.IsManual)) is { } created)
                 LastAdded = created.Id;
+            _workspace.Mark(new Moment(MomentKind.Arrival, $"“{added}” added", Palette.Accent));
         }
     }
 
@@ -421,6 +440,8 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         if (await _workspace.TryAsync(async () => result = await Task.Run(() => _workspace.Services.Import.CommitAsync(preview))))
         {
             _workspace.Notifications.Show($"Imported {result!.Created:N0} new and {result.Updated:N0} updated.", ToastKind.Success);
+            if (result.Created > 0)
+                _workspace.Mark(new Moment(MomentKind.Arrival, result.Created == 1 ? "{0} game imported" : "{0} games imported", Palette.Accent, result.Created));
             ImportText = string.Empty;
             ImportSource = null;
         }

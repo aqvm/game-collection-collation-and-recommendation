@@ -9,6 +9,7 @@ namespace GameLibrary.Desktop.Design;
 /// </summary>
 internal static class Icons
 {
+    public static readonly Geometry Bell = Geometry.Parse("M2 18 L5 14 V10 Q5 4 10.5 3 V1 H13.5 V3 Q19 4 19 10 V14 L22 18 Z M6 16 H18 L17 14 V10 Q17 5 12 5 Q7 5 7 10 V14 Z M9 20 H15 Q14.5 23 12 23 Q9.5 23 9 20 Z");
     public static readonly Geometry Library = Geometry.Parse("M4 3h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z M14 3h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z M4 13h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z M14 13h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z");
 
     public static readonly Geometry Moon = Geometry.Parse("M20.5 14.6A8.8 8.8 0 0 1 9.4 3.5 8.8 8.8 0 1 0 20.5 14.6z");
@@ -72,6 +73,15 @@ internal static class Icons
     public static readonly Geometry Upload = Geometry.Parse("M11 16V7.8L7.4 11.4 6 10l6-6 6 6-1.4 1.4L13 7.8V16z M4 18h16v2H4z");
 
     public static readonly Geometry Trophy = Geometry.Parse("M7 3h10v2h4v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 15v3h3v2H8v-2h3v-3a5 5 0 0 1-3.7-3H7a4 4 0 0 1-4-4V5h4z M5 7v1a2 2 0 0 0 2 2V7z M17 7v3a2 2 0 0 0 2-2V7z");
+
+    public static readonly Geometry Shuffle = Geometry.Parse("M10.6 9.2L5.4 4 4 5.4l5.2 5.2z M14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4z M14.8 13.4l-1.4 1.4 3.1 3.1-2 2.1H20v-5.5l-2 2z");
+
+    public static readonly Geometry Play = Geometry.Parse("M7 4.5v15l12.5-7.5z");
+
+    public static readonly Geometry Pause = Geometry.Parse("M6 5h4v14H6z M14 5h4v14h-4z");
+
+    /// <summary>Two rings that meet in the middle: a game that never ends.</summary>
+    public static readonly Geometry Endless = Geometry.Parse("M7.5 7.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9z M7.5 9.6a2.4 2.4 0 1 0 0 4.8a2.4 2.4 0 1 0 0-4.8z M16.5 7.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9z M16.5 9.6a2.4 2.4 0 1 0 0 4.8a2.4 2.4 0 1 0 0-4.8z");
 
     public static readonly Geometry Activity = Geometry.Parse("M3 12h4l3-8 4 16 3-8h4v2h-2.6L14 22 10 6l-1.6 6.6L7.6 14H3z");
 

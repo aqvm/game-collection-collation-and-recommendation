@@ -34,7 +34,7 @@ public sealed class TagsTests
         await using var session = await UiSession.OpenAsync();
         session.Shell.Library!.Reveal(session.Game("Paper Kingdoms"));
         await session.SettleAsync(() => session.Shell.Library.HasDetail);
-        var scales = session.Find<ItemsControl>("Scales");
+        var scales = session.Find<Control>("Scales");
         var pane = scales.FindAncestorOfType<ScrollViewer>()!;
         pane.Offset = new Vector(0, scales.TranslatePoint(default, (Visual)pane.Content!)!.Value.Y - 120);
         await session.CaptureAsync("18-reasons-open-tags");
@@ -73,12 +73,17 @@ public sealed class TagsTests
     {
         await using var session = await UiSession.OpenAsync();
         await session.GoAsync(Destination.Tonight);
+        session.Shell.Tonight!.CommitCommand.Execute(null);
+        session.Shell.Tonight.Arrive();
+        await session.SettleAsync();
+        var shown = session.Shell.Tonight.Pick!.Title;
 
         await PressAsync(session, session.All<Button>().First(button => AutomationProperties.GetName(button) == "Tagged Survival"));
         Assert.Equal("Survival", session.Find<TextBlock>("TagName").Text);
 
         await PressAsync(session, session.Find<Button>("TagsBack"));
         Assert.Same(session.Shell.Tonight, session.Shell.CurrentPage);
+        Assert.Equal(shown, session.Find<TextBlock>("TonightTitle").Text);
 
         await session.GoAsync(Destination.Tags);
         Assert.False(session.Shell.Tags!.HasBack);
