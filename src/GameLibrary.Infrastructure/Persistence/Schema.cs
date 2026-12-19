@@ -3,7 +3,7 @@ namespace GameLibrary.Infrastructure.Persistence;
 /// <summary>The current database schema. The version is kept in SQLite's <c>user_version</c>.</summary>
 internal static class Schema
 {
-    public const int Version = 13;
+    public const int Version = 14;
 
     public const string Create = """
         CREATE TABLE game (
@@ -148,7 +148,7 @@ internal static class Schema
             value       REAL NULL,
             changed_at  TEXT NOT NULL
         );
-        """ + Recommendations + TagMeanings + Dlc + DlcExpansions;
+        """ + Recommendations + TagMeanings + Dlc + DlcExpansions + Insights;
 
     /// <summary>What tags mean to the person. A row with no pull says the tag means nothing on that scale; no row means the default.</summary>
     private const string Dlc = """
@@ -180,6 +180,10 @@ internal static class Schema
 
     private const string DlcExpansions = """
         ALTER TABLE dlc ADD COLUMN expansion INTEGER NOT NULL DEFAULT 0;
+        """;
+
+    private const string Insights = """
+        CREATE TABLE insight_seen (key TEXT PRIMARY KEY, template TEXT NOT NULL, seen_at TEXT NOT NULL);
         """;
 
     private const string TagMeanings = """
@@ -264,6 +268,7 @@ internal static class Schema
         (11, TagMeanings),
         (12, Dlc),
         (13, DlcExpansions),
+        (14, Insights),
     ];
 
     /// <summary>The first version of the current format; older databases take the legacy path.</summary>

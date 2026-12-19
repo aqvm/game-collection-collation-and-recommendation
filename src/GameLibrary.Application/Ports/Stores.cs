@@ -166,3 +166,11 @@ public interface IDlcStore
     /// <summary>Sets what the person has said about each item. A choice that says nothing is forgotten.</summary>
     Task SetDlcChoicesAsync(IReadOnlyCollection<DlcChoice> choices, CancellationToken cancellationToken);
 }
+
+/// <summary>Which insights have been shown, and when.</summary>
+public interface IInsightStore
+{
+    Task<IReadOnlyList<InsightSighting>> LoadInsightSightingsAsync(CancellationToken cancellationToken);
+
+    Task SaveInsightSightingAsync(InsightSighting sighting, CancellationToken cancellationToken);
+}

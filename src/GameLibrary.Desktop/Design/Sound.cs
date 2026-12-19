@@ -9,7 +9,7 @@ internal enum Cue
     Library, Tonight, Backlog, Tags, Connections, Duplicates, Settings,
     Pick, Melody, Ensemble, Land, Row, Shimmer, Wind, Spin, Wave, Flip, Notify, Warning, Action, Bloom,
     Banish, Return, Splash, Snap, Organ, Moonlight, Piano, Pizzicato, Strings, Horn, Flute, Bells, Retune, Refuse, Rewind, Key, Empty,
-    Start, Hold, Farewell, Loop, Arrival, Connect, Clear
+    Start, Hold, Farewell, Loop, Arrival, Connect, Clear, Home, Charts
 }
 
 /// <summary>Only the mixer thread touches the Windows device. The UI only queues note requests.</summary>
@@ -29,6 +29,9 @@ internal static partial class Sound
     public static HoverTune Tune { get; private set; }
     public static int Volume => _volume;
     public static bool Enabled => _enabled;
+
+    /// <summary>How many sounds are waiting to play, for tests.</summary>
+    internal static int Queued { get { lock (Gate) return Pending.Count; } }
 
     public static void Configure(AppSettings settings)
     {

@@ -40,7 +40,7 @@ internal sealed class UiSession : IAsyncDisposable
         ?? Path.Combine(AppContext.BaseDirectory, "screenshots");
 
     /// <summary>Opens the app. With <paramref name="seed"/>, connects the synthetic Steam account and adds a few games by hand first.</summary>
-    public static async Task<UiSession> OpenAsync(bool seed = true, bool useDefaults = false)
+    public static async Task<UiSession> OpenAsync(bool seed = true, bool useDefaults = false, Destination startPage = Destination.Library)
     {
         var directory = Path.Combine(Path.GetTempPath(), "game-library-ui-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
@@ -55,6 +55,7 @@ internal sealed class UiSession : IAsyncDisposable
             FetchArtworkInBackground = false,
             ResearchInBackground = false,
             DlcInBackground = false,
+            StartPage = startPage,
             DlcRefresh = new Application.Dlc.DlcRefreshOptions { PauseBetweenGames = TimeSpan.Zero, BusyWait = TimeSpan.Zero },
             ResearchSources = [new SyntheticResearch()],
             Dlc = new SyntheticDlc(),

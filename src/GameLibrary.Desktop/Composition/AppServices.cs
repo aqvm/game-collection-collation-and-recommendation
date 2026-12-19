@@ -1,3 +1,4 @@
+using GameLibrary.Desktop.Shell;
 using GameLibrary.Application.Activity;
 using GameLibrary.Application.Artwork;
 using GameLibrary.Application.Recommendations;
@@ -6,6 +7,7 @@ using GameLibrary.Integrations.Igdb;
 using GameLibrary.Integrations.Wikidata;
 using GameLibrary.Application.Curation;
 using GameLibrary.Application.Dlc;
+using GameLibrary.Application.Insights;
 using GameLibrary.Application.Identity;
 using GameLibrary.Application.Import;
 using GameLibrary.Application.Library;
@@ -42,6 +44,9 @@ internal sealed record AppOptions
 
     /// <summary>Whether DLC is checked in the background, after research.</summary>
     public bool DlcInBackground { get; init; } = true;
+
+    /// <summary>The page the app opens on.</summary>
+    internal Destination StartPage { get; init; } = Destination.Home;
 
     /// <summary>How politely DLC is refreshed; null for the normal pace.</summary>
     public DlcRefreshOptions? DlcRefresh { get; init; }
@@ -92,6 +97,7 @@ internal sealed class AppServices : IAsyncDisposable
         Steam = new SteamService(options.Steam ?? new SteamWebApiFactory(_http, Time), Vault, Store, Store, Curation, Library, Activity, Time);
         Artwork = new ArtworkService(new ArtworkCache(profile.ArtworkDirectory, _http), [new SteamArtworkSource()], Store, Library, Activity, Time);
         // A sandbox never goes online and never reads the real Steam folder.
+        Insights = new InsightService(Store, Time);
         var igdb = new IgdbMetadata(_http, Vault, Time);
         Dlc = new DlcService(options.Dlc ?? (profile.IsSandbox ? new OfflineDlc() : new SteamStoreDlc(_http, SteamStoreDlc.FindSteam)), Store, Library, Time,
             options.DlcExpansions ?? (profile.IsSandbox ? null : igdb), Activity, options.DlcRefresh);
@@ -134,6 +140,8 @@ internal sealed class AppServices : IAsyncDisposable
     public SteamService Steam { get; }
 
     public DlcService Dlc { get; }
+
+    public InsightService Insights { get; }
 
     public ArtworkService Artwork { get; }
 

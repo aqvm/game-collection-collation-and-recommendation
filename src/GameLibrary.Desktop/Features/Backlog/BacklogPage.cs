@@ -236,8 +236,30 @@ internal sealed class BacklogPage : View<BacklogViewModel>
         var item = new Border { Background = Brushes.Transparent, Child = line };
         if (!row.IsRemoved)
             _rows.Add(row, item);
-        item.PointerEntered += (_, _) => actions.Toward(OpacityProperty, 1, Feel.Responsive);
-        item.PointerExited += (_, _) => actions.Toward(OpacityProperty, row.IsRemoved ? 1 : 0, Feel.Responsive);
+        // What a row offers shows while it is pointed at, and while the keyboard is on the row or one of the buttons.
+        ListBoxItem? container = null;
+        void Offer() => actions.Toward(OpacityProperty, row.IsRemoved || item.IsPointerOver || container?.IsKeyboardFocusWithin == true ? 1 : 0, Feel.Responsive);
+        void OnFocusMoved(object? sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property == IsKeyboardFocusWithinProperty)
+                Offer();
+        }
+
+        item.PointerEntered += (_, _) => Offer();
+        item.PointerExited += (_, _) => Offer();
+        item.AttachedToVisualTree += (_, _) =>
+        {
+            container = item.FindAncestorOfType<ListBoxItem>();
+            if (container is not null)
+                container.PropertyChanged += OnFocusMoved;
+            Offer();
+        };
+        item.DetachedFromVisualTree += (_, _) =>
+        {
+            if (container is not null)
+                container.PropertyChanged -= OnFocusMoved;
+            container = null;
+        };
 
         if (!row.HasHeader)
             return item;
@@ -245,8 +267,35 @@ internal sealed class BacklogPage : View<BacklogViewModel>
         return Ui.Column(0, heading, item);
     }
 
+    /// <summary>
+    /// The list is a single stop for Tab, so from a row Tab goes on into that row's buttons, and leaves the list
+    /// after the last one.
+    /// </summary>
+    private static void TabWithinRow(KeyEventArgs e)
+    {
+        if (e.Source is not Visual from || from.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not { } row)
+            return;
+        var buttons = row.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible && button.IsEffectivelyEnabled).ToList();
+        var back = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        var at = from is Button button ? buttons.IndexOf(button) : -1;
+        var next = back ? at - 1 : at + 1;
+        var target = next >= 0 && next < buttons.Count ? buttons[next]
+            : back && at == 0 ? (InputElement)row
+            : null;
+        if (target is null)
+            return;
+        target.Focus(NavigationMethod.Tab, e.KeyModifiers);
+        e.Handled = true;
+    }
+
     private void OnListKeyDown(object? sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Tab)
+        {
+            TabWithinRow(e);
+            return;
+        }
+
         if (ViewModel?.Selected is not { IsPinned: true } row || !e.KeyModifiers.HasFlag(KeyModifiers.Alt))
             return;
         if (e.Key == Key.Up && row.CanMoveUp)

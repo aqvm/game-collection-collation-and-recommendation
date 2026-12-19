@@ -22,7 +22,7 @@ internal static class Palette
 
     public static readonly Color Text = Color.Parse("#F1F4F9");
     public static readonly Color TextMuted = Color.Parse("#AEB6C6");
-    public static readonly Color TextFaint = Color.Parse("#7D8698");
+    public static readonly Color TextFaint = Color.Parse("#848DA0");
 
     public static readonly Color Accent = Color.Parse("#7C86FF");
     public static readonly Color AccentHover = Color.Parse("#949DFF");
@@ -43,7 +43,7 @@ internal static class Palette
         LifecycleState.Abandoned => Color.Parse("#F87171"),
         LifecycleState.Endless => Color.Parse("#2DD4BF"),
         LifecycleState.Playtest => Color.Parse("#A3ADC2"),
-        _ => Color.Parse("#7D8698"),
+        _ => Color.Parse("#848DA0"),
     };
 
     /// <summary>Halfway to white: a colour as light, rather than as paint.</summary>

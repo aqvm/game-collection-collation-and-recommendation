@@ -141,10 +141,13 @@ internal sealed class OfflineNetwork(IReadOnlyDictionary<Uri, byte[]> covers) : 
 {
     public int Requests { get; private set; }
 
+    /// <summary>Served for any cover not drawn in advance, for libraries too large to draw.</summary>
+    public byte[]? AnyCover { get; set; }
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Requests++;
-        return Task.FromResult(request.RequestUri is { } uri && covers.TryGetValue(uri, out var bytes)
+        return Task.FromResult(request.RequestUri is { } uri && (covers.TryGetValue(uri, out var bytes) || (bytes = AnyCover) is not null)
             ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) }
             : new HttpResponseMessage(HttpStatusCode.NotFound));
     }
@@ -204,8 +207,8 @@ internal sealed class FakeSteam : ISteamApiFactory, ISteamApi
 
     public Task<AchievementProgress?> GetAchievementsAsync(string steamId, string appId, CancellationToken cancellationToken)
     {
-        var game = SyntheticLibrary.Steam.Single(game => game.AppId.ToString(System.Globalization.CultureInfo.InvariantCulture) == appId);
-        return Task.FromResult(game.Achievements is { } progress ? new AchievementProgress(progress.Unlocked, progress.Total) : (AchievementProgress?)null);
+        var game = SyntheticLibrary.Steam.SingleOrDefault(game => game.AppId.ToString(System.Globalization.CultureInfo.InvariantCulture) == appId);
+        return Task.FromResult(game?.Achievements is { } progress ? new AchievementProgress(progress.Unlocked, progress.Total) : (AchievementProgress?)null);
     }
 
     private sealed class Rejecting : ISteamApi

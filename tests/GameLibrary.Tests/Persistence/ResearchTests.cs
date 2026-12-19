@@ -24,7 +24,7 @@ public sealed class ResearchTests
         await using (var connection = new SqliteConnection($"Data Source={path};Pooling=False"))
         {
             await connection.OpenAsync();
-            await connection.ExecuteAsync("DROP TABLE evidence; DROP TABLE research_attempt; DROP TABLE trait_override; DROP TABLE trait_override_history; DROP TABLE recommendation; DROP TABLE never_recommend; DROP TABLE tag_meaning; DROP TABLE dlc; DROP TABLE dlc_check; DROP TABLE dlc_choice; PRAGMA user_version = 8;");
+            await connection.ExecuteAsync("DROP TABLE evidence; DROP TABLE research_attempt; DROP TABLE trait_override; DROP TABLE trait_override_history; DROP TABLE recommendation; DROP TABLE never_recommend; DROP TABLE tag_meaning; DROP TABLE dlc; DROP TABLE dlc_check; DROP TABLE dlc_choice; DROP TABLE insight_seen; PRAGMA user_version = 8;");
         }
 
         var (_, report) = await Database.OpenAsync(path);

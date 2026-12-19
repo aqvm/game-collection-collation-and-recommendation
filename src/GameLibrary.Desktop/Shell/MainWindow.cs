@@ -10,6 +10,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using GameLibrary.Desktop.Controls;
 using GameLibrary.Desktop.Design;
+using GameLibrary.Desktop.Features.Charts;
+using GameLibrary.Desktop.Features.Home;
 using GameLibrary.Desktop.Features.Backlog;
 using GameLibrary.Desktop.Features.Connections;
 using GameLibrary.Desktop.Features.Identity;
@@ -47,6 +49,8 @@ internal sealed class MainWindow : Window
         DataTemplates.Add(new FuncDataTemplate<TonightViewModel>((_, _) => new TonightPage()));
         DataTemplates.Add(new FuncDataTemplate<LibraryViewModel>((_, _) => new LibraryPage()));
         DataTemplates.Add(new FuncDataTemplate<BacklogViewModel>((_, _) => new BacklogPage()));
+        DataTemplates.Add(new FuncDataTemplate<HomeViewModel>((_, _) => new HomePage()));
+        DataTemplates.Add(new FuncDataTemplate<ChartsViewModel>((_, _) => new ChartsPage()));
         DataTemplates.Add(new FuncDataTemplate<DuplicatesViewModel>((_, _) => new DuplicatesPage()));
         DataTemplates.Add(new FuncDataTemplate<ConnectionsViewModel>((_, _) => new ConnectionsPage()));
         DataTemplates.Add(new FuncDataTemplate<TagsViewModel>((_, _) => new TagsPage()));
@@ -84,7 +88,7 @@ internal sealed class MainWindow : Window
 
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Z, KeyModifiers.Control), Command = shell.UndoCommand });
         for (var index = 0; index < shell.Navigation.Count; index++)
-            KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.D1 + index, KeyModifiers.Control), Command = shell.NavigateCommand, CommandParameter = shell.Navigation[index].Page });
+            KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.D0 + (shell.Navigation[index].Shortcut[^1] - '0'), KeyModifiers.Control), Command = shell.NavigateCommand, CommandParameter = shell.Navigation[index].Page });
 
         shell.Notifications.Shown += Announce;
         CoverView.AccentDiscovered += RememberAccent;

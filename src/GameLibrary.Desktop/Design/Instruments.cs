@@ -253,6 +253,17 @@ internal static class Instruments
                     Strike(3 - i * 1.5, 0.016 + i * i * 0.006, 0.078, 0.36, 0.17);
                 Strike(-17, 0.376, 0.34, 0.74);
                 break;
+            case Cue.Home:
+                // A door opened onto a warm room: a low note, then a chord settling over it.
+                Strike(-10, 0, 0.5, 0.55);
+                Strike(2, 0.09, 0.62, 0.4);
+                Strike(9, 0.13, 0.7, 0.3);
+                break;
+            case Cue.Charts:
+                // Four bars rising, each a little taller, and the tallest left ringing.
+                for (var i = 0; i < 4; i++) Strike(-5 + i * 5, i * 0.085, 0.09 + i * 0.03, 0.46);
+                Strike(14, 0.34, 0.48, 0.5);
+                break;
             case Cue.Settings:
                 for (var i = 0; i < 4; i++) Strike(7 + i * 3, 0.035 * i, 0.073, 0.43);
                 Strike(0, 0.17, 0.32, 0.53);
