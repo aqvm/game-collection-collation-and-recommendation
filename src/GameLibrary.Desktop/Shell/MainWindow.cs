@@ -31,6 +31,8 @@ internal sealed class MainWindow : Window
     private readonly ShellViewModel _shell;
     private readonly CelebrationLayer _celebration;
     private readonly DecisionLayer _decisions = new();
+    private readonly PointerInk _ink = new();
+    private readonly Announcer _announcer = new();
 
     public MainWindow(ShellViewModel shell)
     {
@@ -77,16 +79,18 @@ internal sealed class MainWindow : Window
         var dialogs = new DialogLayer().Bound(DataContextProperty, Bindings.Of((ShellViewModel vm) => vm.Dialogs));
 
         _celebration = new CelebrationLayer().Named("Celebration");
-        var ink = new PointerInk();
-        Content = new Panel { Children = { Splash(), main, new FlightLayer().Named("Flights"), _decisions, _celebration, dialogs, ink, new SparkLayer().Named("Sparks") } };
+        var ink = _ink.Named("Ink");
+        Content = new Panel { Children = { Splash(), main, new FlightLayer().Named("Flights"), _decisions, _celebration, dialogs, ink, new SparkLayer().Named("Sparks"), _announcer } };
 
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Z, KeyModifiers.Control), Command = shell.UndoCommand });
         for (var index = 0; index < shell.Navigation.Count; index++)
             KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.D1 + index, KeyModifiers.Control), Command = shell.NavigateCommand, CommandParameter = shell.Navigation[index].Page });
 
+        shell.Notifications.Shown += Announce;
         CoverView.AccentDiscovered += RememberAccent;
         Closed += (_, _) =>
         {
+            shell.Notifications.Shown -= Announce;
             CoverView.AccentDiscovered -= RememberAccent;
             Motion.Changed -= Transition;
         };
@@ -110,11 +114,19 @@ internal sealed class MainWindow : Window
             if (!_shell.IsReady)
                 return;
             _shell.Workspace!.Finished += Celebrate;
+            _shell.Workspace.Reached += Reach;
+            _shell.Workspace.Marked += Mark;
             _shell.Workspace.Changing += _decisions.Compare;
+            _shell.Workspace.Undone += Rewind;
+            _shell.Workspace.NothingToUndo += NothingToUndo;
             Closed += (_, _) =>
             {
                 _shell.Workspace.Changing -= _decisions.Compare;
                 _shell.Workspace.Finished -= Celebrate;
+                _shell.Workspace.Reached -= Reach;
+                _shell.Workspace.Marked -= Mark;
+                _shell.Workspace.Undone -= Rewind;
+                _shell.Workspace.NothingToUndo -= NothingToUndo;
             };
             Dispatcher.UIThread.Post(_shell.StartBackgroundWork, DispatcherPriority.ApplicationIdle);
         }
@@ -128,9 +140,33 @@ internal sealed class MainWindow : Window
         Start();
     }
 
-    /// <summary>Marks a finish on the game's own cover when it is on screen, and otherwise in the middle of the window.</summary>
-    private void Celebrate(IReadOnlyList<Domain.GameId> games)
+    private void Announce(ToastViewModel toast) => _announcer.Say(toast.Message, urgent: toast.Kind == ToastKind.Error);
+
+    /// <summary>Time runs back: rings close in on the middle of the window as the change is taken back.</summary>
+    private void Rewind()
     {
+        Sound.Play(Design.Cue.Rewind);
+        _ink.Rewind(new Point(Bounds.Width / 2, Bounds.Height / 2));
+    }
+
+    /// <summary>Asked to undo with nothing left: the hint that promised it shakes its head and blushes.</summary>
+    private void NothingToUndo()
+    {
+        Sound.Play(Design.Cue.Refuse);
+        _announcer.Say("Nothing left to undo");
+        if (this.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(text => text.Name == "UndoHint") is not { } hint) return;
+        Refuse.Shake(hint, 1.2);
+        hint.Foreground = Palette.Brush(Palette.Danger);
+        DispatcherTimer.RunOnce(() => hint.ClearValue(TextBlock.ForegroundProperty), TimeSpan.FromMilliseconds(700));
+    }
+
+    /// <summary>Marks a finish on the game's own cover when it is on screen, and otherwise in the middle of the window.</summary>
+    private void Celebrate(IReadOnlyList<Domain.GameId> games) => Reach(games, Domain.LifecycleState.Done);
+
+    /// <summary>Marks a game reaching a state on its own cover when it is on screen, and otherwise in the middle of the window.</summary>
+    private void Reach(IReadOnlyList<Domain.GameId> games, Domain.LifecycleState state)
+    {
+        if (Moment.For(state) is not { } kind) return;
         var cover = games.Count == 1
             ? this.GetVisualDescendants().OfType<CoverView>().FirstOrDefault(view => view.Name == "DetailCover" && view.IsEffectivelyVisible)
             : null;
@@ -138,9 +174,20 @@ internal sealed class MainWindow : Window
             ? at
             : _celebration.Bounds.Center;
         var accent = _shell.Workspace!.View.Find(games[0])?.Artwork?.AccentArgb is { } argb ? Color.FromUInt32(argb) : Palette.Accent;
-        Sound.Play(Design.Cue.Finish);
-        _celebration.Play(centre, games.Count == 1 ? "Finished!" : $"{games.Count:N0} games finished!", accent);
+        var one = games.Count == 1;
+        var words = state switch
+        {
+            Domain.LifecycleState.Done => one ? "Finished!" : $"{games.Count:N0} games finished!",
+            Domain.LifecycleState.Playing => one ? "Let's play!" : $"{games.Count:N0} games started",
+            Domain.LifecycleState.Paused => one ? "Paused" : $"{games.Count:N0} games paused",
+            Domain.LifecycleState.Abandoned => one ? "Set aside, with thanks" : $"{games.Count:N0} games set aside",
+            _ => one ? "Endless" : $"{games.Count:N0} endless games",
+        };
+        _celebration.Play(centre, new Moment(kind, words, accent));
     }
+
+    /// <summary>A moment that belongs to no single cover plays in the middle of the window.</summary>
+    private void Mark(Moment moment) => _celebration.Play(_celebration.Bounds.Center, moment);
 
     private void RememberAccent(Domain.GameId game, Color accent)
     {
@@ -223,7 +270,7 @@ internal sealed class MainWindow : Window
                 Ui.Text("A test library. Your own library is untouched.", "caption", "wrap")),
         }.VisibleWhen((ShellViewModel vm) => vm.IsSandbox);
 
-        var undo = Ui.Text("Ctrl+Z undoes the last change", "caption", "faint").Also(text => text.Margin = new Thickness(Space.S, 0));
+        var undo = Ui.Text("Ctrl+Z undoes the last change", "caption", "faint").Named("UndoHint").Also(text => text.Margin = new Thickness(Space.S, 0));
 
         return new Border
         {
@@ -305,6 +352,15 @@ internal sealed class MainWindow : Window
             BoxShadow = Shadows.Lifted,
             Padding = new Thickness(Space.L, Space.M),
             Child = row,
-        }.ArrivesFrom(new Vector(0, -10));
+        }.ArrivesFrom(new Vector(0, -10)).Also(border =>
+        {
+            // A failure lands, then shakes its head once, so it never reads as one more piece of good news.
+            if (toast.Kind == ToastKind.Error)
+                border.Loaded += (_, _) =>
+                {
+                    if (toast.TakeFresh())
+                        Avalonia.Threading.DispatcherTimer.RunOnce(() => Refuse.Shake(row, 1.3), TimeSpan.FromMilliseconds(170));
+                };
+        });
     }
 }

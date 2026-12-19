@@ -81,7 +81,9 @@ internal sealed class GameCardView : Border
         CornerRadius = Radius.Large;
         Background = Brushes.Transparent;
         Child = _sail;
-        _sail.Animate(() => [Motion.Shadow(BoxShadowProperty, Motion.Quick)]);
+        _sail.BoxShadow = Shadows.Card;
+        // Lifted and set down on a spring, so a card the pointer crosses quickly turns back mid-rise.
+        _lifting = new SpringDriver(this, () => _sail.BoxShadow = Sprung.Between(Shadows.Card, Shadows.Lifted, _lift.Value), _lift);
         _wind = new SpringDriver(this, () =>
         {
             if (_pitch.IsSettled || !Motion.IsEnabled) ResetWind();
@@ -131,8 +133,8 @@ internal sealed class GameCardView : Border
             BorderBrush = Palette.Brush(Palette.Accent),
             IsHitTestVisible = false,
             Opacity = 0,
-        }.Animate(() => [Motion.Double(OpacityProperty, Motion.Quick)]);
-        _ring.Bind(OpacityProperty, Bindings.Of((GameCardViewModel card) => card.IsSelected, selected => selected ? 1d : 0d));
+        };
+        _ring.Bind(Sprung.OpacityGoalProperty, Bindings.Of((GameCardViewModel card) => card.IsSelected, selected => selected ? 1d : 0d));
 
         _sail.Child = new Panel
         {
@@ -152,14 +154,29 @@ internal sealed class GameCardView : Border
     {
         base.OnPointerEntered(e);
         ZIndex = 1;
-        _sail.BoxShadow = Shadows.Lifted;
+        Lift(1);
     }
 
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
         ZIndex = 0;
-        _sail.BoxShadow = Shadows.Card;
+        Lift(0);
+    }
+
+    private readonly Spring _lift = new(Feel.Responsive, 0, 0.002);
+    private readonly SpringDriver _lifting;
+
+    /// <summary>How high the card is lifted: its shadow, for tests.</summary>
+    internal double Lifted => _lift.Value;
+
+    /// <summary>How clearly the selection ring shows, for tests.</summary>
+    internal double Ringed => _ring.Opacity;
+
+    private void Lift(double to)
+    {
+        _lift.Target = to;
+        _lifting.Wake();
     }
 
     private static Border Badge(Geometry icon, string tip, HorizontalAlignment side) => new Border

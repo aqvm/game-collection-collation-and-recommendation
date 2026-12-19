@@ -60,10 +60,12 @@ internal sealed class DecisionLayer : Panel
             return;
         }
 
-        var changes = after.Entries.Where(entry => before.Find(entry.Id) is { } was &&
-            ((entry.Backlog.PinnedPosition != null && was.Backlog.PinnedPosition == null)
-            || (entry.Backlog.IsRemoved && !was.Backlog.IsRemoved))).Take(18).ToArray();
-        if (changes.Length > 0) Backlog(changes);
+        // Each kind of backlog change has its own answer, and the first kind found speaks for the rest.
+        var changes = after.Entries.Select(entry => (Entry: entry, Kind: before.Find(entry.Id) is { } was ? KindOf(was, entry) : null))
+            .Where(change => change.Kind is not null).ToArray();
+        if (changes.Length == 0) return;
+        var kind = changes[0].Kind!.Value;
+        Backlog([.. changes.Where(change => change.Kind == kind).Take(18).Select(change => change.Entry)], kind);
     }
 
     public void LeavePage()
@@ -153,10 +155,28 @@ internal sealed class DecisionLayer : Panel
         }, Clear);
     }
 
-    private void Backlog(LibraryEntry[] changes)
+    internal enum BacklogChange { Pin, Remove, Unpin, Restore }
+
+    private static BacklogChange? KindOf(LibraryEntry was, LibraryEntry now) =>
+        now.Backlog.IsRemoved && !was.Backlog.IsRemoved ? BacklogChange.Remove
+        : !now.Backlog.IsRemoved && was.Backlog.IsRemoved ? BacklogChange.Restore
+        : now.Backlog.PinnedPosition != null && was.Backlog.PinnedPosition == null ? BacklogChange.Pin
+        : now.Backlog.PinnedPosition == null && was.Backlog.PinnedPosition != null ? BacklogChange.Unpin
+        : null;
+
+    /// <summary>What the last backlog moment was, for tests.</summary>
+    internal BacklogChange? LastBacklog { get; private set; }
+
+    private void Backlog(LibraryEntry[] changes, BacklogChange kind)
     {
         Clear();
-        var remove = changes[0].Backlog.IsRemoved;
+        LastBacklog = kind;
+        if (kind is BacklogChange.Unpin or BacklogChange.Restore)
+        {
+            Undo(changes, kind);
+            return;
+        }
+        var remove = kind == BacklogChange.Remove;
         Sound.Play(remove ? Cue.Paper : Motion.IsEnabled ? Cue.Pick : Cue.Pin);
         if (!Motion.IsEnabled || TopLevel.GetTopLevel(this) is not { } top) return;
         var covers = top.GetVisualDescendants().OfType<CoverView>().Where(c => c.IsEffectivelyVisible && c.Bounds.Width > 0).ToArray();
@@ -226,6 +246,78 @@ internal sealed class DecisionLayer : Panel
                 }
             }
             hit |= t >= 0.33;
+        }, Clear);
+    }
+
+    /// <summary>
+    /// The reverse of pinning and removing. A pin is pulled out of its cover with a pop and drops away; a game
+    /// restored to the backlog lifts off where it was and sails back up into the deck, the other way from removal.
+    /// </summary>
+    private void Undo(LibraryEntry[] changes, BacklogChange kind)
+    {
+        var restore = kind == BacklogChange.Restore;
+        Sound.Play(restore ? Cue.Deal : Cue.Snap);
+        if (!Motion.IsEnabled || TopLevel.GetTopLevel(this) is not { } top) return;
+        var covers = top.GetVisualDescendants().OfType<CoverView>().Where(c => c.IsEffectivelyVisible && c.Bounds.Width > 0).ToArray();
+        var actors = new List<(Control Control, Point From, double Spin)>();
+        var random = new Random(changes.Length * 7919 + changes[0].Title.Length);
+        foreach (var game in changes)
+        {
+            var cover = covers.FirstOrDefault(c => c.Game == game.Id && c.TranslatePoint(default, this) is { } p && Bounds.Contains(p));
+            if (cover?.TranslatePoint(new Point(cover.Bounds.Width / 2, cover.Bounds.Height / 2), this) is not { } at)
+            {
+                if (actors.Count > 0) continue;
+                at = Bounds.Center;
+            }
+            Control actor;
+            if (restore)
+                actor = Card(game, game.Title, Math.Clamp(cover?.Bounds.Width ?? 200, 124, 280));
+            else
+            {
+                var pin = Icons.Glyph(Icons.Pin, 38, Palette.Brush(Palette.AccentHover));
+                pin.Width = pin.Height = 38;
+                pin.HorizontalAlignment = HorizontalAlignment.Left;
+                pin.VerticalAlignment = VerticalAlignment.Top;
+                Children.Add(pin);
+                actor = pin;
+                SparkLayer.At(this, at, Impact.Firm, Palette.AccentHover);
+            }
+            actors.Add((actor, at, (random.NextDouble() < 0.5 ? -1 : 1) * (2 + random.NextDouble() * 2)));
+        }
+        Playing = restore ? Cue.Deal : Cue.Snap;
+        var length = TimeSpan.FromMilliseconds(Motion.Deranged ? 1100 : 640);
+        var landed = false;
+        _timeline.Play(length, elapsed =>
+        {
+            var t = elapsed / length;
+            foreach (var (control, from, spin) in actors)
+            {
+                if (restore)
+                {
+                    // Lifts a little first, then sails up and to the right, back into the deck.
+                    var lift = Math.Sin(Math.Min(1, t * 4) * Math.PI / 2) * 18;
+                    var away = Math.Pow(Math.Max(0, t - 0.18) / 0.82, 2);
+                    control.Opacity = Math.Min(1, (1 - t) * 3);
+                    Place(control, from + new Vector(away * Bounds.Width * 0.6, -lift - away * (from.Y + 120)), away * 0.4 * Motion.Energy, 1 + 0.08 * Math.Sin(Math.PI * Math.Min(1, t * 2)));
+                }
+                else
+                {
+                    // Popped up out of the cover, then falling away with a turn.
+                    var x = spin * 26 * t;
+                    var y = -150 * t + 520 * t * t;
+                    control.Opacity = Math.Min(1, (1 - t) * 2.5);
+                    Place(control, from + new Vector(x, y), spin * t * Motion.Energy, 1 + 0.3 * Math.Sin(Math.PI * Math.Min(1, t * 3)));
+                }
+            }
+            if (landed || t < 0.3) return;
+            landed = true;
+            if (restore)
+            {
+                Sound.Play(Cue.Land);
+                foreach (var (_, from, _) in actors.Take(3))
+                    SparkLayer.At(this, from, Impact.Soft, Palette.Positive);
+            }
+            else Sound.Play(Cue.Paper);
         }, Clear);
     }
 }

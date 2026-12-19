@@ -193,9 +193,76 @@ The four Juice settings range from Reduced to Standard, Unrestrained and Derange
 - Each extra Shuffle press kicks the deck apart immediately. Scroll speed controls pitch and full turns around a horizontal axis. Pins follow their games during reordering. Hover sparks are reserved for interactive targets. Clicks make ripples even on empty space.
 - On Tonight, low Intensity weaves an aurora and high Intensity brings fireworks. Thinking adds facets and Vibing leaves delayed color trails. Novelty sets the palette, Session controls the rhythm, Commitment sets the size and complexity, and Neglect ages the starfield toward amber.
 
+**Progress (2026-12-13):** Saving what a tag means now has its own moment, because one choice rewrites the explanation on every game that carries the tag. The page dims and a ripple leaves the Save button. Each game that moved appears where it sat on its scale and rides to where it sits now, overshooting a little. A game that changes sides snaps as it crosses the middle, and each landing ticks a step higher. A count climbs to the true total, then a suspended chord resolves under "“Strategy” now means what you say". Going back to the app's meaning plays the same moment with its own words. It never takes a click, any press or key hurries it to the end, and leaving the page ends it. With reduced motion the finished picture shows, still, for about two seconds. Shown games are capped at 12 (18 when Deranged), on up to three scales; the count always covers every game that moved. The person tried it on their own library and approved it.
+
+**Progress (2026-12-13):** "No" and "take that back" now have bodies too.
+
+- A form that turns down what was typed shakes its head with a low "uh-uh", every time, not only the first. This covers the Steam key, the IGDB credentials and adding a game by hand.
+- A failure notification shakes the bell and turns its badge red until the list is opened. The badge stays red with motion reduced. The failed notification shakes once the first time the list shows it.
+- Undo winds time back: rings close in on the middle of the window over a falling whirr and a clunk. Asking to undo with nothing left makes the "Ctrl+Z undoes the last change" hint shake and blush.
+- Unpinning pulls the pin out with a pop and lets it fall away. Restoring to the backlog lifts the card and sails it back up into the deck, the opposite way to removal. Undoing a removal plays the restore.
+- Shakes sit on top of whatever transform a control already has and give it back afterwards.
+
+Not yet tried by the person.
+
+**Progress (2026-12-14):** Hover and typing answer too.
+
+- List rows lean a few pixels toward the pointer and spring back when it leaves. They are too wide to grow, so they lean instead. This covers tag rows, backlog rows and duplicate decisions.
+- Every text box takes a faint push and a soft key sound with each key. Erasing pulls it in with a lower sound, and clearing it all at once makes a paper whisk. A search box's magnifier wiggles as you type. Deranged also throws a glint from the caret.
+- When the library search, the backlog filter or the tag search goes from finding something to finding nothing, the box gives a gentle head-shake with a hollow knock. When it finds something again, it pops.
+- Holding Space on a focused button presses it down, as a held mouse button does, and letting go clicks.
+- With motion reduced the sounds remain and nothing moves.
+
+Not yet tried by the person.
+
+**Progress (2026-12-14):** Finishing is no longer the only moment. Each one has its own badge, motion and sound.
+
+- Starting a game launches streaks upward from a green play badge ("Let's play!"). Pausing sends motes out that stop dead and breathe. Setting a game aside lets ash fall and sway under "Set aside, with thanks", as a kind goodbye rather than a failure. Endless sends sparks round a figure eight. Unplayed, Playtest and Unsorted pass quietly. Choosing a state a game is already in plays nothing.
+- A sync you start that brings new games streams colour into a library badge while the count climbs, with a tick at every tenth: "2 new games", or "438 games arrived from Steam" the first time. A sync with nothing new says so in its notification and stays quiet. Syncs the app runs in the background never play a moment.
+- Connecting Steam or IGDB, adding a game by hand and importing games each mark the moment.
+- Deciding the last possible duplicate shows "All clear: no duplicates left", after any merge moment has finished.
+- With motion reduced the badge and words appear still, and an arrival shows its full count at once.
+
+Not yet tried by the person.
+
+**Progress (2026-12-14):** Status buttons no longer hitch. The person noticed a stall on every press; on their own library (454 games) each press held the interface for about 215 ms before the moment, plus about 170 ms of waiting for the save.
+
+- Every page refreshed every cover by checking the disk and writing its last-used time, 454 file writes per press. The cover cache now remembers what it found and marks a cover as used once a session.
+- The status chips were thrown away and built again with each change, so the one under the pointer vanished mid-press. They are kept now and light at once, before the save.
+- The card grid was handed a new list after every change, so it let go of every card on screen and took each back. The same cards in the same order keep the same list.
+- The six "How it plays" scales and their reasons were rebuilt each time (25 to 60 ms). They are kept and given the new facts.
+- Tonight weighs the library again after the frame that shows the change, not inside it.
+- The moment plays on the press, not after the save. A save that fails still says so.
+- Measured in Debug on a copy of the library: the pages' refresh work after a press fell from about 215 ms to about 15 ms, and the detail pane's rebuild from about 50 ms to about 4 ms. Not yet measured in the real window.
+
+The last timed fades are on springs: a cover fading in, a card's lifted shadow, the selection ring, the backlog row's buttons and the light behind the library. A card the pointer crosses quickly turns back halfway up. The light drifts from one game's colour to the next. The old timed-transition helpers are gone, so nothing in the app moves on a fixed clock any more. With motion reduced these arrive at once.
+
+Not yet tried by the person.
+
 **Demo:** Someone who does not care about backlogs picks up the mouse and plays with the app for a minute. With reduced motion on, nothing is lost but the movement.
 
 **Depends on:** nothing. The Tonight reveal needs Sprint 4.
+
+### Closing Sprint 5
+
+Assessed on 2026-12-18. The solution builds with no warnings and all 276 tests passed in Debug. No new delight is planned; these are what stands between here and Sprint 6, in order.
+
+- [x] Make `dotnet format --verify-no-changes` pass, which CI runs.
+- [x] Say to a screen reader what is only shown: notifications, the words of each moment and of the tag moment, a form's refusal and "nothing left to undo". Checked on Windows with a UI Automation listener: one announcement per message. A listener hears nothing until something has read the window's contents, so the Narrator walk below must confirm that Narrator does.
+- [ ] The person tries what is marked "Not yet tried": refusal and undo, hover and typing, the other moments, the status-button speed-up and the last springs.
+- [ ] Measure frame time in the real window on the real library, in Release: scrolling, shuffling, dragging a backlog row, a status press, at Standard and Deranged.
+- [ ] Walk the demo twice, with Narrator and keyboard only, and with motion reduced.
+- [ ] Commit, merge the tag-meanings pull request (#4), then open and merge one for this sprint.
+
+Left for Sprint 8, on purpose: which Juice level and sound setting a new person starts with. Today it is Deranged with sound on, chosen for testing.
+
+### Entering Sprint 6
+
+The sprint starts with its feasibility gate and builds nothing until DLC ownership is settled:
+
+1. Try `IStoreBrowseService/GetDLCForApps` with the person's own key, on a few games whose DLC they know they own and do not own. The app reads the key from Credential Manager; it is never printed, logged or saved in a fixture.
+2. If it returns ownership, record the response as a sanitized fixture and write down the terms.
+3. If it does not, compare reading Steam's local files with ticking by hand, and the person decides whether the sprint is still worth it.
 
 ## Sprint 6 — The full experience: missing DLC
 

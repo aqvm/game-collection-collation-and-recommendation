@@ -115,9 +115,12 @@ internal sealed class ActivityBar : View<ActivityViewModel>
             empty.IsVisible = queue.Items.Count == 0;
             clear.IsVisible = scroll.IsVisible = !empty.IsVisible;
         }
+        // An unread failure turns the badge red until the list is opened, so it still shows with motion reduced.
+        var unreadFailure = false;
         void Badge()
         {
             dot.IsVisible = queue.Unread > 0;
+            dot.Background = Palette.Brush(unreadFailure && queue.Unread > 0 ? Palette.Danger : Palette.Accent);
             badge.Text = queue.Unread.ToString(System.Globalization.CultureInfo.CurrentCulture);
             button.Labelled(queue.Unread == 0 ? "Notifications" : $"Notifications, {queue.Unread} unread");
         }
@@ -129,11 +132,19 @@ internal sealed class ActivityBar : View<ActivityViewModel>
             else if (change.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add)
             {
                 Touch.For(button)?.Knock(0.85);
-                Sound.Play(queue.Items[0].Kind == ToastKind.Error ? Cue.Warning : Cue.Notify);
+                var failed = queue.Items[0].Kind == ToastKind.Error;
+                Sound.Play(failed ? Cue.Warning : Cue.Notify);
+                if (failed)
+                {
+                    unreadFailure = true;
+                    Badge();
+                    Refuse.Shake(button, 1.3);
+                }
             }
         };
         flyout.Opening += (_, _) =>
         {
+            unreadFailure = false;
             queue.SetOpen(true);
             list.ItemsSource = queue.Items;
             scroll.Offset = default;

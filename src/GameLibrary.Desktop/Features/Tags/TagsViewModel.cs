@@ -61,8 +61,23 @@ internal sealed partial class TagsViewModel : ObservableObject
         };
     }
 
+    /// <summary>Raised when a meaning was just saved, with the games it moved.</summary>
+    public event Action<TagRetune>? Retuned;
+
+    /// <summary>Raised when the person goes to another page.</summary>
+    public event Action? Left;
+
     /// <summary>Set by the shell: whether this is the page on screen.</summary>
-    public bool IsShown { get; set; }
+    public bool IsShown
+    {
+        get;
+        set
+        {
+            var leaving = field && !value;
+            field = value;
+            if (leaving) Left?.Invoke();
+        }
+    }
 
     public IReadOnlyList<TagFilterViewModel> Filters { get; }
 
@@ -162,7 +177,7 @@ internal sealed partial class TagsViewModel : ObservableObject
 
     private TagEditorViewModel Reopen(TagSummary tag, TagEditorViewModel earlier)
     {
-        var editor = new TagEditorViewModel(_workspace, tag);
+        var editor = new TagEditorViewModel(_workspace, tag, OnRetuned);
         editor.Restore(earlier);
         return editor;
     }
@@ -209,11 +224,13 @@ internal sealed partial class TagsViewModel : ObservableObject
 
     private void Edit(TagSummary tag)
     {
-        Editor = new TagEditorViewModel(_workspace, tag);
+        Editor = new TagEditorViewModel(_workspace, tag, OnRetuned);
         _refreshing = true;
         Selected = Find(tag.Name);
         _refreshing = false;
     }
+
+    private void OnRetuned(TagRetune retune) => Retuned?.Invoke(retune);
 
     private TagRow? Find(string? name) => name is null ? null : Rows.FirstOrDefault(row => Same(row.Name, name));
 

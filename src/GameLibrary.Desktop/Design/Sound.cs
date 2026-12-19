@@ -8,7 +8,8 @@ internal enum Cue
     Click, Tick, LowEdge, HighEdge, Paper, Pin, Reveal, Accept, Finish, Deal, Fuse, Split, Shake, Drop, Menu,
     Library, Tonight, Backlog, Tags, Connections, Duplicates, Settings,
     Pick, Melody, Ensemble, Land, Row, Shimmer, Wind, Spin, Wave, Flip, Notify, Warning, Action, Bloom,
-    Banish, Return, Splash, Snap, Organ, Moonlight, Piano, Pizzicato, Strings, Horn, Flute, Bells
+    Banish, Return, Splash, Snap, Organ, Moonlight, Piano, Pizzicato, Strings, Horn, Flute, Bells, Retune, Refuse, Rewind, Key, Empty,
+    Start, Hold, Farewell, Loop, Arrival, Connect, Clear
 }
 
 /// <summary>Only the mixer thread touches the Windows device. The UI only queues note requests.</summary>
@@ -71,6 +72,7 @@ internal static partial class Sound
                 Cue.Shimmer or Cue.Wind => 160,
                 Cue.Notify or Cue.Flip or Cue.Bloom => 320,
                 Cue.Spin or Cue.Warning => 240,
+                Cue.Key => 18,
                 Cue.Tick or Cue.Action => 26,
                 _ => 42,
             };

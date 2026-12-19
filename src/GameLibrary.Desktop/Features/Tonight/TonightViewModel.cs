@@ -114,7 +114,8 @@ internal sealed partial class TonightViewModel : ObservableObject
     {
         _workspace = workspace;
         Moods = [.. TraitPolicy.All.Select(trait => new MoodViewModel(trait, OnMoodChanged))];
-        workspace.ViewChanged += _ => Refresh();
+        // Asking again weighs the whole library. It runs after the frame that shows the change, not inside it.
+        workspace.ViewChanged += _ => Avalonia.Threading.Dispatcher.UIThread.Post(Refresh, Avalonia.Threading.DispatcherPriority.Background);
         Refresh();
     }
 

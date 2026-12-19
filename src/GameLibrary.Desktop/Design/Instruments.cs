@@ -6,6 +6,8 @@ namespace GameLibrary.Desktop.Design;
 internal static class Instruments
 {
     private static readonly int[] Scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+    private static readonly int[] Round = [0, 7, 12, 7, 0, 7, 12];
+    private static readonly int[] Major = [0, 4, 7, 12, 16];
     private static readonly Lazy<Task<Dictionary<(Cue, int), float[]>>> Bank = new(() => Task.Run(Build));
     public static void Warm() => _ = Bank.Value;
     public static void Ready() => Bank.Value.GetAwaiter().GetResult();
@@ -17,6 +19,8 @@ internal static class Instruments
         Cue.Action => Math.Clamp(step, 0, ActionScore.Notes.Length - 1),
         Cue.Melody or Cue.Ensemble => Math.Clamp(step, 0, Canon.Length - 1),
         Cue.Tick => Math.Clamp(step, 0, 10),
+        Cue.Retune => Math.Clamp(step, 0, 1),
+        Cue.Key => step >= 5 ? 5 : Random.Shared.Next(5),
         Cue.Click or Cue.Drop => Random.Shared.Next(4),
         Cue.Moonlight => Math.Clamp(step, 0, Songbook.Find(HoverTune.ClairDeLune).Length - 1),
         _ => Pitched(kind) ? step : 0,
@@ -39,6 +43,8 @@ internal static class Instruments
                 Cue.Melody or Cue.Ensemble => Canon.Length,
                 Cue.Tick => Scale.Length,
                 Cue.Click or Cue.Drop => 4,
+                Cue.Retune => 2,
+                Cue.Key => 6,
                 Cue.Moonlight => Songbook.Find(HoverTune.ClairDeLune).Length,
                 _ => 1,
             };
@@ -296,6 +302,85 @@ internal static class Instruments
                 for (var i = 0; i < (flourish ? 6 : 4); i++)
                     Strike(Scale[i + 2], (flourish ? 0.092 : 0.045) * i, 0.94, 0.44);
                 if (flourish) Strike(12, 0.46, 1.28, 0.52);
+                break;
+            // Press start: a quick run up a bright scale, each note bent up into place.
+            case Cue.Start:
+                for (var i = 0; i < 4; i++) Strike(Scale[i * 2] + 7, i * 0.055, 0.5, 0.36, 0.25);
+                Glide(-5, 19, 0, 0.22, 0.07);
+                break;
+            // Paused: two soft notes, the second left hanging.
+            case Cue.Hold:
+                Strike(7, 0, 0.35, 0.34);
+                Strike(12, 0.16, 1.3, 0.3);
+                break;
+            // Set aside: a kind goodbye, three notes falling gently in minor.
+            case Cue.Farewell:
+                Strike(7, 0, 0.7, 0.3);
+                Strike(3, 0.2, 0.8, 0.3);
+                Strike(0, 0.42, 1.2, 0.34);
+                Strike(-12, 0.42, 1.2, 0.2);
+                break;
+            // Endless: a little figure that goes round and could go on.
+            case Cue.Loop:
+                for (var i = 0; i < Round.Length; i++)
+                    Strike(Round[i] + 4, i * 0.09, 0.36, 0.26 - i * 0.015);
+                break;
+            // Arrival: a rising rush of paper, then a full chord as it all lands.
+            case Cue.Arrival:
+                Brush(0, 0.9, 0.22);
+                Glide(-12, 12, 0, 0.9, 0.06);
+                Strike(-12, 0.95, 1.0, 0.6);
+                foreach (var chord in Major) Strike(chord, 0.95 + chord * 0.004, 0.9, 0.3);
+                break;
+            // Connected: a low and a high note snapping together.
+            case Cue.Connect:
+                Strike(-5, 0, 0.3, 0.42, 0.3);
+                Strike(14, 0.06, 0.4, 0.36, -0.2);
+                Strike(19, 0.13, 0.6, 0.32);
+                break;
+            // All clear: a sparkle running upward and settling on a bright fifth.
+            case Cue.Clear:
+                for (var i = 0; i < 6; i++) Strike(Scale[i + 3] + 2, i * 0.04, 0.4, 0.22);
+                Strike(14, 0.3, 0.9, 0.3);
+                Strike(21, 0.3, 0.9, 0.22);
+                break;
+            // A soft key: a tick of felt and a faint high note, a little different each time. Erasing is lower.
+            case Cue.Key:
+                Brush(0, 0.014, step == 5 ? 0.16 : 0.2);
+                Strike(step == 5 ? 7 : 19 + Scale[step % 5] / 2.0, 0.002, 0.05, 0.09, 0.2);
+                break;
+            // A hollow knock on an empty box.
+            case Cue.Empty:
+                Strike(-17, 0, 0.3, 0.4, -0.12);
+                Strike(-10, 0.07, 0.22, 0.2, -0.12);
+                break;
+            // Shaking its head: two low notes, the second lower, each scooped up from below.
+            case Cue.Refuse:
+                Brush(0, 0.04, 0.22);
+                Strike(-2, 0, 0.15, 0.46, -0.18);
+                Strike(-7, 0.13, 0.26, 0.5, -0.18);
+                break;
+            // Tape wound back: a falling whirr with chattering reels, then the clunk of arriving.
+            case Cue.Rewind:
+                Glide(16, -9, 0, 0.34, 0.11);
+                for (var i = 0; i < 9; i++) Brush(i * 0.034, 0.018, 0.3 * (1 - i / 10.0));
+                Strike(-12, 0.32, 0.32, 0.5, 0.4);
+                Strike(7, 0.33, 0.22, 0.22);
+                break;
+            // A dial turned through the stations, then a suspended chord that settles: the meaning lands.
+            case Cue.Retune when step == 0:
+                Glide(-14, 10, 0, 0.42, 0.14);
+                Glide(-7, 17, 0.05, 0.38, 0.07);
+                Brush(0, 0.3, 0.18);
+                break;
+            case Cue.Retune:
+                Strike(-12, 0, 1.3, 0.55);
+                Strike(0, 0, 0.5, 0.32);
+                Strike(5, 0.01, 0.34, 0.3);
+                Strike(7, 0.02, 0.9, 0.3);
+                Strike(4, 0.2, 1.0, 0.4);
+                Strike(12, 0.24, 1.0, 0.34);
+                Strike(16, 0.3, 0.9, 0.2);
                 break;
             case Cue.Fuse:
             case Cue.Split:

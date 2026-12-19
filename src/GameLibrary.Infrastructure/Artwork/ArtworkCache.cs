@@ -17,6 +17,10 @@ public sealed class ArtworkCache : IArtworkCache
     private readonly HttpClient _client;
     private readonly Lock _gate = new();
 
+    // Covers already found this session. Asking again must cost nothing: every page asks for every cover each
+    // time the library changes, and a disk check per cover there is a visible hitch.
+    private readonly Dictionary<string, string> _known = new(StringComparer.Ordinal);
+
     public ArtworkCache(string directory, HttpClient client, long capacity = 256 * 1024 * 1024)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
@@ -84,8 +88,11 @@ public sealed class ArtworkCache : IArtworkCache
         var path = FileFor(cacheKey);
         lock (_gate)
         {
+            if (_known.TryGetValue(cacheKey, out var known)) return known;
             if (!File.Exists(path)) return null;
+            // Marked as used once a session, which is all the least-recently-used trim needs.
             File.SetLastAccessTimeUtc(path, DateTime.UtcNow);
+            _known[cacheKey] = path;
             return path;
         }
     }
@@ -93,7 +100,10 @@ public sealed class ArtworkCache : IArtworkCache
     public void Clear()
     {
         lock (_gate)
+        {
+            _known.Clear();
             foreach (var file in Images()) file.Delete();
+        }
     }
 
     private string FileFor(string key) => Path.Combine(_directory, key + ".img");
@@ -107,6 +117,7 @@ public sealed class ArtworkCache : IArtworkCache
         foreach (var file in files.TakeWhile(_ => total > _capacity))
         {
             total -= file.Length;
+            _known.Remove(Path.GetFileNameWithoutExtension(file.Name));
             file.Delete();
         }
     }

@@ -326,7 +326,10 @@ internal sealed partial class LibraryViewModel : ObservableObject
         PurgatoryCount = view.Purgatory.Count();
         Readiness = DescribeReadiness(view);
 
-        Items = items;
+        // The same cards in the same order keep the same list: a new one makes the grid let go of every card on
+        // screen and take it back, which is a visible hitch after a change that moved nothing.
+        if (!items.SequenceEqual(Items))
+            Items = items;
         Summary = items.Count == inScope.Count
             ? Presentation.Count(items.Count, "game")
             : $"{items.Count:N0} of {Presentation.Count(inScope.Count, "game")}";

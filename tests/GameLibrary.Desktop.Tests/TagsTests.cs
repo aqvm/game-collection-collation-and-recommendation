@@ -34,7 +34,7 @@ public sealed class TagsTests
         await using var session = await UiSession.OpenAsync();
         session.Shell.Library!.Reveal(session.Game("Paper Kingdoms"));
         await session.SettleAsync(() => session.Shell.Library.HasDetail);
-        var scales = session.Find<ItemsControl>("Scales");
+        var scales = session.Find<Control>("Scales");
         var pane = scales.FindAncestorOfType<ScrollViewer>()!;
         pane.Offset = new Vector(0, scales.TranslatePoint(default, (Visual)pane.Content!)!.Value.Y - 120);
         await session.CaptureAsync("18-reasons-open-tags");

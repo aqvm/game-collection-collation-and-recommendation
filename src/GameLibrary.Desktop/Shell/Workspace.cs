@@ -55,10 +55,25 @@ internal sealed class Workspace
 
     public bool CanUndo => _undo.Count > 0;
 
+    /// <summary>Raised when a change has just been undone.</summary>
+    public event Action? Undone;
+
+    /// <summary>Raised when the person asks to undo and there is nothing left to undo.</summary>
+    public event Action? NothingToUndo;
+
     public void Navigate(Destination page, GameId? game = null) => NavigationRequested?.Invoke(page, game);
 
     /// <summary>Raised when the person has just finished one or more games: not for changes that undo or repeat it.</summary>
     public event Action<IReadOnlyList<GameId>>? Finished;
+
+    /// <summary>Raised when the person has just moved games into another state with a moment of its own, such as starting them.</summary>
+    public event Action<IReadOnlyList<GameId>, LifecycleState>? Reached;
+
+    /// <summary>Raised for a moment that belongs to no single game, such as a library arriving or a queue cleared.</summary>
+    public event Action<Moment>? Marked;
+
+    /// <summary>Marks a moment the person caused. Routine background work never calls this.</summary>
+    public void Mark(Moment moment) => Marked?.Invoke(moment);
 
     public void OpenTag(string tag) => TagRequested?.Invoke(tag);
 
@@ -94,9 +109,16 @@ internal sealed class Workspace
 
     private async Task FinishingAsync(IReadOnlyCollection<GameId> games, LifecycleState? state, Func<CancellationToken, Task<Change>> action)
     {
-        GameId[] finishing = state == LifecycleState.Done ? [.. games.Where(id => View.Find(id) is { Game.State: not LifecycleState.Done })] : [];
-        if (await TryRunAsync(action) && finishing.Length > 0)
-            Finished?.Invoke(finishing);
+        // Only games that were not already there: repeating a state is not a moment.
+        GameId[] reaching = state is { } target && Moment.For(target) is not null ? [.. games.Where(id => View.Find(id) is { } entry && entry.Game.State != target)] : [];
+        // The moment answers the press, not the save: waiting for the disk puts a gap between the hand and the
+        // burst. A save that fails says so with its own notification.
+        if (reaching.Length > 0)
+        {
+            if (state == LifecycleState.Done) Finished?.Invoke(reaching);
+            else Reached?.Invoke(reaching, state!.Value);
+        }
+        await TryRunAsync(action);
     }
 
     /// <summary>Runs work that has no undo, reporting failure as a notification.</summary>
@@ -117,7 +139,12 @@ internal sealed class Workspace
     }
 
     /// <summary>Undoes the most recent change that has not been undone yet.</summary>
-    public Task UndoLatestAsync() => _undo.Count == 0 ? Task.CompletedTask : UndoAsync(_undo[^1].Change);
+    public Task UndoLatestAsync()
+    {
+        if (_undo.Count > 0) return UndoAsync(_undo[^1].Change);
+        NothingToUndo?.Invoke();
+        return Task.CompletedTask;
+    }
 
     private void Remember(Change change)
     {
@@ -146,7 +173,10 @@ internal sealed class Workspace
         if (toast is not null)
             Notifications.Dismiss(toast);
         if (await TryAsync(() => Task.Run(() => change.Undo!(CancellationToken.None))))
+        {
+            Undone?.Invoke();
             Notifications.Show($"Undone: {Lowercase(change.Description)}", ToastKind.Info);
+        }
     }
 
     private static string Lowercase(string text) => text.Length > 1 && char.IsUpper(text[0]) && !char.IsUpper(text[1]) ? char.ToLowerInvariant(text[0]) + text[1..] : text;
@@ -166,6 +196,11 @@ internal sealed partial class ToastViewModel(string message, ToastKind kind, Fun
     public string Message { get; } = message;
 
     public ToastKind Kind { get; } = kind;
+
+    private bool _seen;
+
+    /// <summary>True the first time it is asked: a toast reacts as it arrives, not each time the list shows it again.</summary>
+    public bool TakeFresh() => !_seen && (_seen = true);
 
     private Func<Task>? _undo = undo;
     public bool CanUndo => _undo is not null;
@@ -198,12 +233,16 @@ internal sealed class Notifications : ObservableObject
         if (open) Unread = 0;
     }
 
+    /// <summary>Raised for each new notification, which otherwise waits unseen behind the bell.</summary>
+    public event Action<ToastViewModel>? Shown;
+
     public ToastViewModel Show(string message, ToastKind kind = ToastKind.Info, Func<Task>? undo = null)
     {
         var toast = new ToastViewModel(message, kind, undo, Dismiss);
         Items.Insert(0, toast);
         if (Items.Count > Capacity) Items.RemoveAt(Capacity);
         if (!IsOpen) Unread = Math.Min(Items.Count, Unread + 1);
+        Shown?.Invoke(toast);
         return toast;
     }
 

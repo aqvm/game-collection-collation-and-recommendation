@@ -273,7 +273,7 @@ public sealed class PageTests
         Assert.Empty(undescribed.Evidence);
         Assert.Contains(undescribed.Traits, trait => trait.IsLowConfidence);
 
-        var scales = session.Find<ItemsControl>("Scales");
+        var scales = session.Find<Control>("Scales");
         var pane = scales.FindAncestorOfType<ScrollViewer>()!;
         pane.Offset = new Avalonia.Vector(0, scales.TranslatePoint(default, (Avalonia.Visual)pane.Content!)!.Value.Y - 120);
         await session.SettleAsync();

@@ -220,7 +220,7 @@ public sealed class TactileTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task A_chip_rebuilt_by_its_own_click_carries_on_moving()
+    public async Task A_chip_stays_put_through_its_own_click_and_carries_on_moving()
     {
         await using var session = await OpenAsync();
         var library = session.Shell.Library!;
@@ -230,15 +230,47 @@ public sealed class TactileTests : IDisposable
             await session.SettleAsync();
         ToggleButton Playing() => session.All<ToggleButton>().Single(chip => AutomationProperties.GetName(chip) == "Mark as Playing");
 
-        var old = Playing();
+        var chip = Playing();
         var burstsAtClick = 0;
-        old.Click += (_, _) => burstsAtClick = Sparks(session).Playing;
-        Click(session, At(session, old));
+        chip.Click += (_, _) => burstsAtClick = Sparks(session).Playing;
+        Click(session, At(session, chip));
         Assert.Equal(1, burstsAtClick);
-        await session.SettleAsync(() => Playing() != old && Playing().IsChecked == true);
-        await session.SettleAsync(() => !session.Window.GetVisualDescendants().Contains(old));
-        Assert.Equal(LifecycleState.Playing, library.Detail!.State);
+        Assert.True(chip.IsChecked);
+        await session.SettleAsync(() => library.Detail!.State == LifecycleState.Playing);
+        // The game's view model was rebuilt by the change; the chip under the pointer was not.
+        Assert.Same(chip, Playing());
+        Assert.True(chip.IsChecked);
         await session.CaptureAsync("36-chip-chosen");
+    }
+
+    [AvaloniaFact]
+    public async Task Slider_trails_the_drag_in_both_directions_and_catches_up_while_held()
+    {
+        await using var session = await OpenAsync(page: Destination.Tonight);
+        var slider = session.Find<Slider>("MoodIntensity");
+        var drop = slider.GetVisualDescendants().OfType<SliderDrop>().Single();
+        var start = At(session, slider);
+        session.Window.MouseMove(start);
+        session.Window.MouseDown(start, MouseButton.Left);
+        await session.SettleAsync(() => SliderTouch.For(slider).Size > 1.3);
+        // MouseMove can pump enough frames to reach the rebound before it returns.
+        double trail = 0, stretch = 0;
+        slider.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == RangeBase.ValueProperty)
+                (trail, stretch) = (drop.Trail, SliderTouch.For(slider).Stretch);
+        };
+        session.Window.MouseMove(At(session, slider, 0.7));
+        Assert.True(trail > 0);
+        session.Window.MouseMove(At(session, slider, 0.3));
+        Assert.True(trail < 0);
+        var value = slider.Value;
+        await session.SettleAsync(() => drop.Trail == 0);
+        Assert.Equal(value, slider.Value);
+        session.Window.MouseMove(At(session, slider, -0.2));
+        Assert.Equal(0, slider.Value);
+        Assert.True(stretch < 0);
+        session.Window.MouseUp(At(session, slider, -0.2), MouseButton.Left);
     }
 
     [AvaloniaFact]

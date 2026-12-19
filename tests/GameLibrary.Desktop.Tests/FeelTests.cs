@@ -162,7 +162,8 @@ public sealed class FeelTests : IDisposable
         Task Mark(LifecycleState state) => ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)library.Detail!.Lifecycle.Single(option => option.State == state).Choose).ExecuteAsync(null);
 
         await Mark(LifecycleState.Paused);
-        Assert.False(celebration.IsPlaying);
+        Assert.True(celebration.IsPlaying);
+        Assert.Equal(MomentKind.Pause, celebration.Kind);
 
         await Mark(LifecycleState.Done);
         Assert.True(celebration.IsPlaying);

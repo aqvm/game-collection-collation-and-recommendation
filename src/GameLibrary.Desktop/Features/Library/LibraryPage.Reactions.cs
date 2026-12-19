@@ -23,7 +23,10 @@ internal sealed partial class LibraryPage
     private void InstallReactions()
     {
         _shuffle = new Timeline(_scroller);
-        _glow.Animate(() => [Motion.Brush(BackgroundProperty, Motion.Gentle)]);
+        _glow.Background = _light;
+        _light.GradientStops.Add(_stop);
+        _light.GradientStops.Add(new GradientStop(Colors.Transparent, 1));
+        _glowing = new SpringDriver(_glow, ShineGlow, _red, _green, _blue, _strength, _x, _y);
         _scroller.PointerMoved += (_, e) => FollowGrid(e.GetPosition(_grid));
         _scroller.PointerExited += (_, _) => FollowGrid(null);
         _scroller.ScrollChanged += (_, e) =>
@@ -44,19 +47,41 @@ internal sealed partial class LibraryPage
         var purgatory = ViewModel?.InPurgatory == true;
         var tint = purgatory ? Color.Parse("#FF582F") : detail?.Accent is { } argb ? Color.FromUInt32(argb) : CoverView.FromTitle(detail?.Title);
         var hsv = tint.ToHsv();
-        _glow.Background = new RadialGradientBrush
+        var colour = HsvColor.ToRgb(hsv.H, Math.Max(0.4, hsv.S), 0.95);
+        var strength = purgatory ? 0.21 : detail is null ? 0 : 0.10 + 0.065 * Motion.Energy;
+        // Nothing lit yet: the first colour is taken as it is, and only its strength rises.
+        if (_strength.Value == 0 && _strength.Target == 0)
         {
-            Center = new RelativePoint(purgatory ? 0.27 : 0.68, purgatory ? 1 : 0.17, RelativeUnit.Relative),
-            GradientOrigin = new RelativePoint(purgatory ? 0.27 : 0.68, purgatory ? 1 : 0.17, RelativeUnit.Relative),
-            RadiusX = new RelativeScalar(0.78, RelativeUnit.Relative),
-            RadiusY = new RelativeScalar(0.92, RelativeUnit.Relative),
-            GradientStops =
-            {
-                new GradientStop(HsvColor.ToRgb(hsv.H, Math.Max(0.4, hsv.S), 0.95), 0),
-                new GradientStop(Colors.Transparent, 1),
-            },
-        };
-        _glow.Opacity = purgatory ? 0.21 : detail is null ? 0 : 0.10 + 0.065 * Motion.Energy;
+            _red.Jump(colour.R);
+            _green.Jump(colour.G);
+            _blue.Jump(colour.B);
+        }
+        (_red.Target, _green.Target, _blue.Target) = (colour.R, colour.G, colour.B);
+        (_x.Target, _y.Target, _strength.Target) = (purgatory ? 0.27 : 0.68, purgatory ? 1 : 0.17, strength);
+        _glowing!.Wake();
+    }
+
+    // The light behind the page drifts from one game's colour to the next on springs, in one brush that is kept.
+    private readonly RadialGradientBrush _light = new()
+    {
+        RadiusX = new RelativeScalar(0.78, RelativeUnit.Relative),
+        RadiusY = new RelativeScalar(0.92, RelativeUnit.Relative),
+    };
+    private readonly GradientStop _stop = new(Colors.Transparent, 0);
+    private readonly Spring _red = new(Feel.Settling, 0, 0.5), _green = new(Feel.Settling, 0, 0.5), _blue = new(Feel.Settling, 0, 0.5);
+    private readonly Spring _strength = new(Feel.Settling, 0, 0.001), _x = new(Feel.Settling, 0.68, 0.001), _y = new(Feel.Settling, 0.17, 0.001);
+    private SpringDriver? _glowing;
+
+    /// <summary>The light behind the page: its strength and where it is headed, for tests.</summary>
+    internal (double Strength, double Goal) Glow => (_glow.Opacity, _strength.Target);
+
+    private void ShineGlow()
+    {
+        static byte Channel(double value) => (byte)Math.Clamp(Math.Round(value), 0, 255);
+        _stop.Color = Color.FromRgb(Channel(_red.Value), Channel(_green.Value), Channel(_blue.Value));
+        var at = new RelativePoint(_x.Value, _y.Value, RelativeUnit.Relative);
+        (_light.Center, _light.GradientOrigin) = (at, at);
+        _glow.Opacity = Math.Max(0, _strength.Value);
     }
 
     private void FollowGrid(Point? point)

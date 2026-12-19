@@ -40,7 +40,8 @@ internal sealed class BacklogPage : View<BacklogViewModel>
             Width = 260,
             PlaceholderText = "Filter the backlog",
             InnerLeftContent = Icons.Glyph(Icons.Search, 14, Palette.Brush(Palette.TextFaint)).Also(icon => icon.Margin = new Thickness(10, 0, 0, 0)),
-        }.Labelled("Filter the backlog").Bound(TextBox.TextProperty, B(vm => vm.Filter, Avalonia.Data.BindingMode.TwoWay));
+        }.Named("BacklogFilter").Labelled("Filter the backlog").Bound(TextBox.TextProperty, B(vm => vm.Filter, Avalonia.Data.BindingMode.TwoWay))
+         .Bound(Tactile.Typing.FindsNothingProperty, B(vm => vm.IsEmpty));
 
         var removed = new ToggleButton().Styled("chip").Named("ShowRemoved")
             .Bound(ContentControl.ContentProperty, B(vm => vm.RemovedLabel))
@@ -226,7 +227,6 @@ internal sealed class BacklogPage : View<BacklogViewModel>
                 : Ui.IconButton(Icons.Close, "Remove from the backlog", row.RemoveCommand, classes: "ghost"),
             Ui.IconButton(Icons.ChevronRight, "Open in library", row.ShowInLibraryCommand, classes: "ghost"));
         actions.Opacity = row.IsRemoved ? 1 : 0;
-        actions.Animate(() => [Motion.Double(OpacityProperty, Motion.Quick)]);
 
         var line = Ui.Columns("Auto,Auto,Auto,*,Auto,Auto", grip, rank, cover, text, score, actions);
         line.ColumnSpacing = Space.M;
@@ -236,8 +236,8 @@ internal sealed class BacklogPage : View<BacklogViewModel>
         var item = new Border { Background = Brushes.Transparent, Child = line };
         if (!row.IsRemoved)
             _rows.Add(row, item);
-        item.PointerEntered += (_, _) => actions.Opacity = 1;
-        item.PointerExited += (_, _) => actions.Opacity = row.IsRemoved ? 1 : 0;
+        item.PointerEntered += (_, _) => actions.Toward(OpacityProperty, 1, Feel.Responsive);
+        item.PointerExited += (_, _) => actions.Toward(OpacityProperty, row.IsRemoved ? 1 : 0, Feel.Responsive);
 
         if (!row.HasHeader)
             return item;

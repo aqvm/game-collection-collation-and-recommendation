@@ -308,6 +308,14 @@ internal static class Theme
 
     private static Styles Inputs() =>
     [
+        new Style(x => x.OfType<Slider>().Template().OfType<Thumb>())
+        {
+            Setters =
+            {
+                new Setter(TemplatedControl.TemplateProperty, new FuncControlTemplate<Thumb>((_, _) => new SliderDrop())),
+                new Setter(Visual.ClipToBoundsProperty, false),
+            },
+        },
         new Style(x => x.OfType<TextBox>())
         {
             Setters =

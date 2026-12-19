@@ -86,7 +86,6 @@ internal sealed class CoverView : Border
             LetterSpacing = 1,
         };
         _image = new Image { Stretch = Stretch.UniformToFill, Opacity = 0 };
-        _image.Animate(() => [Motion.Double(OpacityProperty, Motion.Gentle)]);
         Child = new Panel { Children = { _monogram, _image } };
         Paint();
     }
@@ -163,7 +162,7 @@ internal sealed class CoverView : Border
         _image.RenderTransform = null;
         _monogram.RenderTransform = null;
         _monogram.Opacity = 1;
-        _image.Opacity = 0;
+        _image.Jump(OpacityProperty, 0);
         _image.Source = null;
         if (string.IsNullOrEmpty(source))
         {
@@ -178,7 +177,7 @@ internal sealed class CoverView : Border
             return;
 
         _image.Source = cover.Bitmap;
-        _image.Opacity = 1;
+        _image.Toward(OpacityProperty, 1);
         if (discover && Motion.IsEnabled && IsLoaded)
         {
             Sound.Play(Cue.Flip);

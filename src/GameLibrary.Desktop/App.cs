@@ -17,6 +17,8 @@ internal sealed class App : Avalonia.Application
         Styles.Add(Theme.Fluent());
         Styles.Add(Theme.Styles());
         Touch.Install();
+        Refuse.Install();
+        Typing.Install();
     }
 
     public override void OnFrameworkInitializationCompleted()

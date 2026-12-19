@@ -46,16 +46,8 @@ internal static class Parts
     }
 
     /// <summary>Lifecycle choices as chips; the current state is shown checked.</summary>
-    public static ItemsControl LifecycleChips<TSource>(Expression<Func<TSource, IReadOnlyList<LifecycleOption>>> options) => new ItemsControl
-    {
-        ItemsPanel = new FuncTemplate<Panel?>(() => new WrapPanel { ItemSpacing = Space.S - 2, LineSpacing = Space.S - 2 }),
-        ItemTemplate = Ui.Template<LifecycleOption>(option => new Avalonia.Controls.Primitives.ToggleButton
-        {
-            Content = Ui.Row(Space.S - 2, Ui.Dot(Palette.For(option.State), 7), Ui.Text(option.Name)),
-            IsChecked = option.IsCurrent,
-            Command = option.Choose,
-        }.Styled("chip").Tip(option.Meaning).Labelled($"Mark as {option.Name}").Sparkling(Palette.For(option.State))),
-    }.Bound(ItemsControl.ItemsSourceProperty, Bindings.Of(options));
+    public static LifecycleChipRow LifecycleChips<TSource>(Expression<Func<TSource, IReadOnlyList<LifecycleOption>>> options)
+        => new LifecycleChipRow().Bound(LifecycleChipRow.OptionsProperty, Bindings.Of(options));
 
     /// <summary>A score explanation: reason on the left, signed points on the right.</summary>
     public static ItemsControl ScoreLines<TSource>(Expression<Func<TSource, IReadOnlyList<ScoreLine>>> lines) => new ItemsControl
@@ -82,4 +74,79 @@ internal static class Parts
             panel.VerticalAlignment = VerticalAlignment.Center;
             panel.Margin = new Thickness(Space.XXL);
         });
+}
+
+/// <summary>
+/// Lifecycle chips that stay put while the game they describe changes. The view model is rebuilt after every
+/// change, and rebuilding the chips with it would pull the pressed one out from under the pointer mid-press.
+/// </summary>
+internal sealed class LifecycleChipRow : WrapPanel
+{
+    public static readonly StyledProperty<IReadOnlyList<LifecycleOption>?> OptionsProperty =
+        AvaloniaProperty.Register<LifecycleChipRow, IReadOnlyList<LifecycleOption>?>(nameof(Options));
+
+    public LifecycleChipRow()
+    {
+        ItemSpacing = Space.S - 2;
+        LineSpacing = Space.S - 2;
+    }
+
+    public IReadOnlyList<LifecycleOption>? Options
+    {
+        get => GetValue(OptionsProperty);
+        set => SetValue(OptionsProperty, value);
+    }
+
+    internal IEnumerable<Chip> Chips => Children.OfType<Chip>();
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == OptionsProperty)
+            Show(Options ?? []);
+    }
+
+    private void Show(IReadOnlyList<LifecycleOption> options)
+    {
+        var chips = Chips.ToList();
+        if (!chips.Select(chip => chip.State).SequenceEqual(options.Select(option => option.State)))
+        {
+            Children.Clear();
+            chips = [.. options.Select(option => new Chip(option.State, Choose).Also(chip => Children.Add(chip)))];
+        }
+        for (var index = 0; index < options.Count; index++)
+            chips[index].Take(options[index]);
+    }
+
+    /// <summary>Answers the press at once: the chip lights and the others go out before the change is saved.</summary>
+    private void Choose(Chip chosen)
+    {
+        foreach (var chip in Chips)
+            chip.IsChecked = ReferenceEquals(chip, chosen);
+    }
+
+    internal sealed class Chip : Avalonia.Controls.Primitives.ToggleButton
+    {
+        private readonly Action<Chip> _chosen;
+
+        public Chip(LifecycleState state, Action<Chip> chosen)
+        {
+            (State, _chosen) = (state, chosen);
+            Content = Ui.Row(Space.S - 2, Ui.Dot(Palette.For(state), 7), Ui.Text(Presentation.Name(state)));
+            this.Styled("chip").Tip(Presentation.Meaning(state)).Labelled($"Mark as {Presentation.Name(state)}").Sparkling(Palette.For(state));
+        }
+
+        public LifecycleState State { get; }
+
+        protected override Type StyleKeyOverride => typeof(Avalonia.Controls.Primitives.ToggleButton);
+
+        public void Take(LifecycleOption option)
+        {
+            IsChecked = option.IsCurrent;
+            Command = option.Choose;
+        }
+
+        // A chip is a choice, not a switch: pressing the current one keeps it chosen.
+        protected override void Toggle() => _chosen(this);
+    }
 }

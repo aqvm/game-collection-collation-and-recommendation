@@ -76,6 +76,13 @@ internal static class Icons
 
     public static readonly Geometry Shuffle = Geometry.Parse("M10.6 9.2L5.4 4 4 5.4l5.2 5.2z M14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4z M14.8 13.4l-1.4 1.4 3.1 3.1-2 2.1H20v-5.5l-2 2z");
 
+    public static readonly Geometry Play = Geometry.Parse("M7 4.5v15l12.5-7.5z");
+
+    public static readonly Geometry Pause = Geometry.Parse("M6 5h4v14H6z M14 5h4v14h-4z");
+
+    /// <summary>Two rings that meet in the middle: a game that never ends.</summary>
+    public static readonly Geometry Endless = Geometry.Parse("M7.5 7.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9z M7.5 9.6a2.4 2.4 0 1 0 0 4.8a2.4 2.4 0 1 0 0-4.8z M16.5 7.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9z M16.5 9.6a2.4 2.4 0 1 0 0 4.8a2.4 2.4 0 1 0 0-4.8z");
+
     public static readonly Geometry Activity = Geometry.Parse("M3 12h4l3-8 4 16 3-8h4v2h-2.6L14 22 10 6l-1.6 6.6L7.6 14H3z");
 
     /// <summary>A sized, coloured icon control.</summary>

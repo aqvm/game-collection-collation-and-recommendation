@@ -127,7 +127,8 @@ internal sealed class UiSession : IAsyncDisposable
     public TextBlock Text(string text) => All<TextBlock>().FirstOrDefault(block => block.Text == text)
         ?? throw new InvalidOperationException($"No visible text “{text}”.");
 
-    public bool Shows(string text) => All<TextBlock>().Any(block => block.Text == text);
+    /// <summary>Whether the text is on screen. What the announcer holds is only spoken, never drawn.</summary>
+    public bool Shows(string text) => All<TextBlock>().Any(block => block.Text == text && block.Parent is not Announcer);
 
     /// <summary>Renders the window and saves it as a PNG for review.</summary>
     public async Task<string> CaptureAsync(string name)

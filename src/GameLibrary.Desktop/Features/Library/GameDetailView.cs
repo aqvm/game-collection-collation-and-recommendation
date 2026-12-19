@@ -94,11 +94,8 @@ internal sealed class GameDetailView : View<GameDetailViewModel>
 
         var scales = Parts.Section("How it plays",
             Ui.Text(null, "caption", "wrap").Bound(TextBlock.TextProperty, B(vm => vm.ResearchStatus)),
-            new ItemsControl
-            {
-                ItemsPanel = new FuncTemplate<Panel?>(() => new StackPanel { Spacing = Space.L }),
-                ItemTemplate = Ui.Template<ScaleViewModel>(_ => new ScaleView()),
-            }.Bound(ItemsControl.ItemsSourceProperty, B(vm => vm.Scales)).Named("Scales"),
+            new SteadyList(() => new ScaleView()) { Spacing = Space.L }
+                .Bound(SteadyList.ItemsSourceProperty, B(vm => vm.Scales)).Named("Scales"),
             new ItemsControl
             {
                 ItemsPanel = new FuncTemplate<Panel?>(() => new WrapPanel { ItemSpacing = Space.M }),
@@ -308,16 +305,8 @@ internal sealed class ScaleView : View<ScaleViewModel>
             Pole().Bound(TextBlock.TextProperty, B(vm => vm.High)).Bound(TextBlock.ForegroundProperty, B(vm => vm.LeansHigh, PoleBrush))
                 .Also(text => text.HorizontalAlignment = HorizontalAlignment.Right).Cell(column: 1));
 
-        var reasons = new ItemsControl
-        {
-            ItemTemplate = Ui.Template<ScaleReason>(reason => Ui.Row(Space.XS,
-                reason.OpenTag is { } open
-                    ? Ui.Button(
-                        Parts.LinkText(reason.Description),
-                        open, classes: ["link"]).Labelled(reason.Description).Tip("See what this tag means, and change it")
-                    : Ui.Text(reason.Description, "caption"),
-                Ui.Text($"· {reason.Toward}", "caption", "faint"))),
-        }.Bound(ItemsControl.ItemsSourceProperty, B(vm => vm.Reasons))
+        var reasons = new SteadyList(ReasonRow)
+            .Bound(SteadyList.ItemsSourceProperty, B(vm => vm.Reasons))
             .VisibleWhen((ScaleViewModel vm) => vm.ShowsReasons);
 
         var editing = Ui.Row(Space.XS,
@@ -328,6 +317,22 @@ internal sealed class ScaleView : View<ScaleViewModel>
             .VisibleWhen((ScaleViewModel vm) => vm.IsEditing);
 
         Content = Ui.Column(Space.XS, about, poles, bar, slider, reasons, editing);
+    }
+
+    /// <summary>One reason for a place on the scale: a tag opens its meaning, anything else is plain words. Bound, so it is kept.</summary>
+    private static StackPanel ReasonRow()
+    {
+        var link = new TextBlock().Also(text => text.TextDecorations = [new TextDecoration { Location = TextDecorationLocation.Underline, Stroke = Palette.Brush(Palette.TextFaint) }])
+            .Bound(TextBlock.TextProperty, Bindings.Of((ScaleReason reason) => reason.Description));
+        return Ui.Row(Space.XS,
+            new Button { Content = link }.Styled("link")
+                .Bound(Button.CommandProperty, Bindings.Of((ScaleReason reason) => reason.OpenTag))
+                .Bound(Avalonia.Automation.AutomationProperties.NameProperty, Bindings.Of((ScaleReason reason) => reason.Description))
+                .Tip("See what this tag means, and change it")
+                .Bound(IsVisibleProperty, Bindings.Of((ScaleReason reason) => reason.OpenTag, open => open is not null)),
+            Ui.Text(null, "caption").Bound(TextBlock.TextProperty, Bindings.Of((ScaleReason reason) => reason.Description))
+                .Bound(IsVisibleProperty, Bindings.Of((ScaleReason reason) => reason.OpenTag, open => open is null)),
+            Ui.Text(null, "caption", "faint").Bound(TextBlock.TextProperty, Bindings.Of((ScaleReason reason) => reason.Toward, toward => $"· {toward}")));
     }
 
     private static TextBlock Pole() => Ui.Text(null, "strong");

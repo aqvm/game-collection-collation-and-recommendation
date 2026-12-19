@@ -53,9 +53,26 @@ internal static class Touch
         Button.ClickEvent.AddClassHandler<Button>(OnClick, handledEventsToo: true);
         Control.LoadedEvent.AddClassHandler<Button>(OnLoaded);
 
+        // Holding Space on a focused button presses it down, as a finger would; letting go clicks.
+        InputElement.KeyDownEvent.AddClassHandler<Button>((button, e) =>
+        {
+            if (e.Key == Key.Space && button.IsEffectivelyEnabled && For(button) is { } body)
+                body.Press(button.Bounds.WithX(0).WithY(0).Center);
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+        InputElement.KeyUpEvent.AddClassHandler<Button>((button, e) =>
+        {
+            if (e.Key == Key.Space) For(button)?.Release();
+        }, handledEventsToo: true);
+
+        InputElement.PointerEnteredEvent.AddClassHandler<ListBoxItem>((item, _) => For(item)?.Hover(true));
         InputElement.PointerPressedEvent.AddClassHandler<ListBoxItem>(OnItemPressed, handledEventsToo: true);
         InputElement.PointerReleasedEvent.AddClassHandler<ListBoxItem>((item, _) => For(item)?.Release(), handledEventsToo: true);
-        InputElement.PointerExitedEvent.AddClassHandler<ListBoxItem>((item, _) => For(item)?.Release());
+        InputElement.PointerExitedEvent.AddClassHandler<ListBoxItem>((item, _) =>
+        {
+            if (For(item) is not { } body) return;
+            body.Release();
+            body.Hover(false);
+        });
         InputElement.PointerCaptureLostEvent.AddClassHandler<ListBoxItem>((item, _) => For(item)?.Release(), handledEventsToo: true);
         ComboBox.IsDropDownOpenProperty.Changed.AddClassHandler<ComboBox>((box, e) =>
         {
@@ -142,6 +159,7 @@ internal sealed class TouchBody
     private readonly Spring _x = new(Feel.Snappy);
     private readonly Spring _y = new(Feel.Snappy);
     private readonly Spring _twist = new(Feel.Playful, precision: 0.05);
+    private readonly Spring _lean = new(Feel.Playful);
     private readonly SpringDriver _driver;
     private bool _hovered;
     private bool _held;
@@ -151,10 +169,13 @@ internal sealed class TouchBody
     {
         _owner = owner;
         _size = new Spring(Snaps ? new Feel(1550, 55) : Feel.Snappy, 1);
-        _driver = new SpringDriver(owner, Show, _size, _x, _y, _twist, _squash);
+        _driver = new SpringDriver(owner, Show, _size, _x, _y, _twist, _squash, _lean);
     }
 
     internal double Size => _size.Value;
+
+    /// <summary>How far a list row leans toward the pointer, in pixels.</summary>
+    internal double Lean => _lean.Value;
 
     /// <summary>What is moved. A checkbox has no part that can move without its place to click moving too, so it only grows.</summary>
     private Control Part => _owner is CheckBox or RadioButton or ComboBox ? _owner : _owner.GetVisualDescendants().OfType<ContentPresenter>().FirstOrDefault(part => part.Name == "PART_ContentPresenter") ?? _owner;
@@ -233,6 +254,8 @@ internal sealed class TouchBody
     private void Settle()
     {
         _squash.Target = Motion.IsEnabled && Soft && _held ? 0.16 : 0;
+        // A list row is too wide to grow noticeably, so it leans into the pointer instead.
+        _lean.Target = Motion.IsEnabled && _hovered && _owner is ListBoxItem ? 5 * Math.Sqrt(Motion.Energy) : 0;
         _size.Target = !Motion.IsEnabled ? 1
             : _held && CanShrink ? 1 - Pixels(9, 0.14)
             : _hovered ? 1 + Pixels(4, 0.08)
@@ -248,7 +271,8 @@ internal sealed class TouchBody
         _turn.Angle = _twist.Value;
         var squash = Math.Clamp(_squash.Value, -0.16, 0.18);
         var width = _size.Value * (1 + squash * Pixels(45, 0.6));
-        _transform.Matrix = Matrix.CreateScale(width, _size.Value * (1 - squash)) * new Rotate3DTransform(-_y.Value, _x.Value, 0, 0, 0, 0, Depth).Value;
+        _transform.Matrix = Matrix.CreateScale(width, _size.Value * (1 - squash)) * new Rotate3DTransform(-_y.Value, _x.Value, 0, 0, 0, 0, Depth).Value
+            * Matrix.CreateTranslation(_lean.Value, 0);
     }
 }
 
@@ -260,19 +284,18 @@ internal sealed class SliderTouch
 
     private readonly Slider _slider;
     private readonly ScaleTransform _transform = new();
-    private readonly Spring _stretch = new(new Feel(360, 21));
-    internal double Stretch => _stretch.Value;
+    private readonly Spring _trail = new(new Feel(480, 19));
+    private readonly Spring _impact = new(new Feel(500, 18));
+    internal double Stretch => Math.Abs(_trail.Value) + _impact.Value;
     private readonly Spring _size = new(Feel.Snappy, 1);
     private readonly SpringDriver _driver;
     private bool _hovered;
     private bool _held;
 
-    private long _lastMove;
-
     private SliderTouch(Slider slider)
     {
         _slider = slider;
-        _driver = new SpringDriver(slider, Show, _size, _stretch);
+        _driver = new SpringDriver(slider, Show, _size, _trail, _impact);
     }
 
     internal double Size => _size.Value;
@@ -292,7 +315,6 @@ internal sealed class SliderTouch
         if (_held == held)
             return;
         _held = held;
-        if (held) _lastMove = Environment.TickCount64;
         Settle();
     }
 
@@ -303,17 +325,15 @@ internal sealed class SliderTouch
             return;
         double Tick(double value) => Math.Floor((value - _slider.Minimum) / (_slider.Maximum - _slider.Minimum) * Ticks);
         var end = to <= _slider.Minimum || to >= _slider.Maximum;
-        var now = Environment.TickCount64;
-        var speed = Math.Abs(to - from) / (_slider.Maximum - _slider.Minimum) * 1000 / Math.Clamp(now - _lastMove, 8, 100);
-        _lastMove = now;
+        var travel = (to - from) / (_slider.Maximum - _slider.Minimum);
         if (end || Tick(from) != Tick(to)) Sound.Play(end ? to <= _slider.Minimum ? Cue.LowEdge : Cue.HighEdge : Cue.Tick, (int)Tick(to));
         if (!Motion.IsEnabled) return;
         if (end)
         {
             Sound.Play(Cue.Splash);
-            _stretch.Jump(-Math.Min(0.54, 0.29 + speed * 0.085));
-            _stretch.Target = 0;
-            _stretch.Kick(3);
+            _impact.Jump(-Math.Min(0.52, 0.28 + Math.Abs(_trail.Value) * 0.1 + Math.Abs(travel)));
+            _impact.Target = 0;
+            _trail.Jump(0);
             _size.Kick(4);
             var high = to >= _slider.Maximum;
             var inset = (Thumb?.Bounds.Width ?? 20) / 2;
@@ -324,9 +344,14 @@ internal sealed class SliderTouch
         {
             if (_held)
             {
-                var elongation = Math.Min(1.12, Math.Sqrt(speed) * 0.39 * Math.Sqrt(Motion.Energy));
-                _stretch.Jump(Math.Max(elongation, _stretch.Value * 0.84));
-                _stretch.Target = 0;
+                // Move the anchor under the hand. Between input events the tail accelerates
+                // toward it, so rapid drags build lag and reversing folds the tail through zero.
+                var velocity = _trail.Velocity;
+                var delta = travel * _slider.Bounds.Width / 16 * Math.Sqrt(Motion.Energy);
+                if (_slider.IsDirectionReversed) delta = -delta;
+                _trail.Jump(Math.Clamp(_trail.Value + delta, -2.4, 2.4));
+                _trail.Target = 0;
+                _trail.Kick(velocity);
             }
             if (Tick(from) != Tick(to)) _size.Kick(3);
         }
@@ -342,11 +367,15 @@ internal sealed class SliderTouch
 
     private void Show()
     {
-        var strain = Math.Clamp(_stretch.Value, -0.55, 1.15);
-        _transform.ScaleX = _size.Value * (1 + strain);
-        _transform.ScaleY = _size.Value / Math.Sqrt(1 + strain);
+        var strain = Math.Clamp(Stretch, -0.52, 2.4);
+        var size = Math.Clamp(_size.Value, 0.9, 1.55);
+        _transform.ScaleX = size * (1 + (strain < 0 ? strain : strain * 0.1));
+        _transform.ScaleY = size / Math.Sqrt(1 + strain * 0.65);
         // Deform the painted part, leaving the draggable thumb and its track at their real sizes.
-        if (Thumb is { } thumb && thumb.GetVisualChildren().FirstOrDefault() is Control face && face.RenderTransform != _transform)
-            face.RenderTransform = _transform;
+        if (Thumb is { } thumb && thumb.GetVisualChildren().FirstOrDefault() is SliderDrop face)
+        {
+            if (face.RenderTransform != _transform) face.RenderTransform = _transform;
+            face.Follow(_trail.Value);
+        }
     }
 }

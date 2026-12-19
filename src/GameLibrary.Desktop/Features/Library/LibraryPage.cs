@@ -43,7 +43,8 @@ internal sealed partial class LibraryPage : View<LibraryViewModel>
             PlaceholderText = "Search your library",
             InnerLeftContent = Icons.Glyph(Icons.Search, 14, Palette.Brush(Palette.TextFaint)).Also(icon => icon.Margin = new Thickness(10, 0, 0, 0)),
             InnerRightContent = Ui.Text("Ctrl+F", "caption", "faint").Also(text => { text.Margin = new Thickness(0, 0, 10, 0); text.VerticalAlignment = VerticalAlignment.Center; }),
-        }.Named("LibrarySearch").Labelled("Search your library").Bound(TextBox.TextProperty, B(vm => vm.Search, Avalonia.Data.BindingMode.TwoWay));
+        }.Named("LibrarySearch").Labelled("Search your library").Bound(TextBox.TextProperty, B(vm => vm.Search, Avalonia.Data.BindingMode.TwoWay))
+         .Bound(Tactile.Typing.FindsNothingProperty, B(vm => vm.IsEmpty));
 
         var sort = new ComboBox { ItemsSource = SortOption.All, MinWidth = 170 }
             .Labelled("Sort by")
