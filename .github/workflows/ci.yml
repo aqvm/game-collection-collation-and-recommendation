@@ -16,7 +16,9 @@ jobs:
       - run: dotnet restore GameLibrary.slnx
       - run: dotnet format GameLibrary.slnx --verify-no-changes --no-restore
       - run: dotnet build GameLibrary.slnx --configuration Release --no-restore
-      - run: dotnet test GameLibrary.slnx --configuration Release --no-build
+      # The interface tests run in separate processes; two suit a hosted runner's four cores.
+      - run: ./test.ps1 -NoBuild -Shards 2
+        shell: pwsh
 
   secrets:
     runs-on: ubuntu-latest

@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
@@ -61,8 +62,10 @@ public sealed class ReversalTests : IDisposable
         Motion.Configure(new(MotionPreference.Full, JuiceLevel.Standard, false));
         var bell = session.Find<Button>("Notifications");
         session.Workspace.Notifications.Show("The sync failed.", ToastKind.Error);
-        await session.SettleAsync();
+        // The shake is timed by the clock: look before waiting, or a busy machine finds it already over.
+        Dispatcher.UIThread.RunJobs();
         Assert.True(Refuse.IsShaking(bell));
+        await session.SettleAsync();
         var dot = bell.GetVisualDescendants().OfType<Border>().First(border => border.IsVisible && border.Child is TextBlock);
         Assert.Equal(Palette.Danger, ((Avalonia.Media.ISolidColorBrush)dot.Background!).Color);
 

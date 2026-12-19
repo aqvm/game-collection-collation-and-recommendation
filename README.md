@@ -50,8 +50,7 @@ To explore without touching your own library, open a disposable sandbox seeded w
 
 ```powershell
 dotnet format GameLibrary.slnx --verify-no-changes
-dotnet build GameLibrary.slnx -c Release
-dotnet test GameLibrary.slnx -c Release
+.\test.ps1
 ```
 
 The desktop tests drive the real UI headlessly and save screenshots of every page to `tests/GameLibrary.Desktop.Tests/bin/<configuration>/net10.0/screenshots` (or to the folder set in `GAMELIBRARY_SCREENSHOTS`). They use invented games only.
