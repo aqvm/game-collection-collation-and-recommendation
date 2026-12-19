@@ -83,6 +83,10 @@ internal static class Icons
     /// <summary>Two rings that meet in the middle: a game that never ends.</summary>
     public static readonly Geometry Endless = Geometry.Parse("M7.5 7.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9z M7.5 9.6a2.4 2.4 0 1 0 0 4.8a2.4 2.4 0 1 0 0-4.8z M16.5 7.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9z M16.5 9.6a2.4 2.4 0 1 0 0 4.8a2.4 2.4 0 1 0 0-4.8z");
 
+    public static readonly Geometry Home = Geometry.Parse("M12 3l10 9h-3v9h-5v-6h-4v6H5v-9H2z");
+
+    public static readonly Geometry Charts = Geometry.Parse("M4 13h4v8H4z M10 3h4v18h-4z M16 9h4v12h-4z");
+
     public static readonly Geometry Activity = Geometry.Parse("M3 12h4l3-8 4 16 3-8h4v2h-2.6L14 22 10 6l-1.6 6.6L7.6 14H3z");
 
     /// <summary>A sized, coloured icon control.</summary>

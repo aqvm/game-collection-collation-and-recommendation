@@ -201,7 +201,7 @@ public sealed class DlcTests : IDisposable
         {
             await connection.OpenAsync();
             await using var command = connection.CreateCommand();
-            command.CommandText = "ALTER TABLE dlc DROP COLUMN expansion; INSERT INTO dlc_check VALUES ('10', '2026-12-01T00:00:00.0000000+00:00'); "
+            command.CommandText = "DROP TABLE insight_seen; ALTER TABLE dlc DROP COLUMN expansion; INSERT INTO dlc_check VALUES ('10', '2026-12-01T00:00:00.0000000+00:00'); "
                 + "INSERT INTO dlc (app_id, dlc_id, name, blurb, soundtrack, free, installed) VALUES ('10', '11', 'Winter', '', 0, 0, 0); PRAGMA user_version = 12;";
             await command.ExecuteNonQueryAsync();
         }

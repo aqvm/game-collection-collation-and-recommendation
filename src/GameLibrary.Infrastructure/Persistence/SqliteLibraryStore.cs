@@ -9,7 +9,7 @@ namespace GameLibrary.Infrastructure.Persistence;
 /// one consistent read of the whole library and the row mappings every part shares.
 /// </summary>
 public sealed partial class SqliteLibraryStore(Database database, TimeProvider time)
-    : ILibraryStore, ICurationStore, IIdentityStore, IOwnershipStore, IArtworkStore, IConnectionStore, ISettingsStore, IResearchStore, IRecommendationStore, ITagMeaningStore, IDlcStore
+    : ILibraryStore, ICurationStore, IIdentityStore, IOwnershipStore, IArtworkStore, IConnectionStore, ISettingsStore, IResearchStore, IRecommendationStore, ITagMeaningStore, IDlcStore, IInsightStore
 {
     private const string GameColumns = "g.id, g.title, g.state, g.state_source, g.state_changed_at, g.excluded, g.added_at";
 

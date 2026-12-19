@@ -2,8 +2,10 @@
 
 A local-first desktop app that gathers every game you own into one trustworthy library and recommends **one game to play tonight, with an explanation**. Everything lives on your computer: a SQLite file for the library, and Windows Credential Manager for the Steam key.
 
-What works today (Sprint 6 in progress):
+What works today (Sprint 7 in progress):
 
+- **Charts:** genres by count and by hours, games by status and platform, and how well each game is understood, each with a table.
+- **Home:** one thing worth knowing about your collection each time you open the app, with what was counted and the games behind it.
 - **Tonight:** set your mood with any of six sliders, or none, and reveal one game to play, with the reasons. Turn it down to reveal another, or correct how the app thinks a game plays.
 - **Library:** browse, search, filter or shuffle every game in a responsive cover grid, with the mouse or the arrow keys. Select several at once with Ctrl or Shift for bulk changes. Open a game's details to see its copies, playtime, achievements and status, and why one copy is preferred.
 - **Backlog:** every active game starts here, ranked by a score whose every point is explained. Pin games to put them first in your own order, drag or Alt+↑/↓ to reorder, and remove or restore without losing anything.
@@ -14,7 +16,7 @@ What works today (Sprint 6 in progress):
 - **DLC:** check a game to see which DLC it has, tick what you own, and see about what the missing gameplay DLC would cost at full price. Games missing some are flagged on their covers, can be filtered to, and are mentioned on Tonight.
 - **Tags:** see what each tag means on those scales and change it for every game at once, with a preview of which games would move.
 
-Library insights, more platforms and an installer belong to later sprints (see [Sprints](docs/Sprints.md)).
+More platforms and an installer belong to later sprints (see [Sprints](docs/Sprints.md)).
 
 ## Juice
 

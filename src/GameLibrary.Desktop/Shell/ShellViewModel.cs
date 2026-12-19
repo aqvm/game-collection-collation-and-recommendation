@@ -3,6 +3,8 @@ using CommunityToolkit.Mvvm.Input;
 using GameLibrary.Application.Library;
 using GameLibrary.Desktop.Composition;
 using GameLibrary.Desktop.Design;
+using GameLibrary.Desktop.Features.Charts;
+using GameLibrary.Desktop.Features.Home;
 using GameLibrary.Desktop.Features.Backlog;
 using GameLibrary.Desktop.Features.Connections;
 using GameLibrary.Desktop.Features.Identity;
@@ -52,12 +54,14 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         (_profile, _options) = (profile, options ?? new AppOptions());
         Navigation =
         [
+            new(Destination.Home, "Home", Icons.Home, "Ctrl+0"),
             new(Destination.Tonight, "Tonight", Icons.Moon, "Ctrl+1"),
             new(Destination.Library, "Library", Icons.Library, "Ctrl+2"),
             new(Destination.Backlog, "Backlog", Icons.Backlog, "Ctrl+3"),
             new(Destination.Duplicates, "Duplicates", Icons.Duplicates, "Ctrl+4"),
             new(Destination.Connections, "Connections", Icons.Connections, "Ctrl+5"),
             new(Destination.Tags, "Tags", Icons.Tag, "Ctrl+6"),
+            new(Destination.Charts, "Charts", Icons.Charts, "Ctrl+8"),
             new(Destination.Settings, "Settings", Icons.Settings, "Ctrl+7"),
         ];
     }
@@ -95,6 +99,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string LibrarySummary { get; private set; } = string.Empty;
 
+    public HomeViewModel? Home { get; private set; }
+
+    public ChartsViewModel? Charts { get; private set; }
+
     public TonightViewModel? Tonight { get; private set; }
 
     public LibraryViewModel? Library { get; private set; }
@@ -129,6 +137,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         var workspace = new Workspace(_services, Notifications, Dialogs);
         Workspace = workspace;
         Activity = new ActivityViewModel(_services.Activity, _services.Time);
+        Home = new HomeViewModel(workspace);
+        Charts = new ChartsViewModel(workspace);
         Tonight = new TonightViewModel(workspace);
         Library = new LibraryViewModel(workspace);
         Backlog = new BacklogViewModel(workspace);
@@ -141,7 +151,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         workspace.TagRequested += OpenTag;
         OnViewChanged(workspace.View);
 
-        Show(Destination.Library);
+        Show(_options.StartPage);
         IsReady = true;
 
         if (_services.Migration is { Migrated: true, FromVersion: > 0 } migration)
@@ -177,12 +187,14 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     internal static Cue PageSound(Destination page) => page switch
     {
+        Destination.Home => Cue.Home,
         Destination.Tonight => Cue.Tonight,
         Destination.Library => Cue.Library,
         Destination.Backlog => Cue.Backlog,
         Destination.Duplicates => Cue.Duplicates,
         Destination.Connections => Cue.Connections,
         Destination.Tags => Cue.Tags,
+        Destination.Charts => Cue.Charts,
         Destination.Settings => Cue.Settings,
         _ => throw new ArgumentOutOfRangeException(nameof(page)),
     };
@@ -197,20 +209,26 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             item.IsSelected = item.Page == page;
         CurrentPage = page switch
         {
+            Destination.Home => Home,
             Destination.Tonight => Tonight,
             Destination.Library => Library,
             Destination.Backlog => Backlog,
             Destination.Duplicates => Duplicates,
             Destination.Connections => Connections,
             Destination.Tags => Tags,
+            Destination.Charts => Charts,
             _ => Settings,
         };
         if (page == Destination.Library && game is { } shown)
             Library!.Reveal(shown);
         if (page == Destination.Backlog && game is { } highlighted)
             Backlog!.Highlight(highlighted);
+        if (page == Destination.Home)
+            Home!.Enter();
         if (page == Destination.Tonight)
             Tonight!.Enter();
+        if (page == Destination.Charts)
+            Charts!.Enter();
         if (page == Destination.Tags)
             Tags.Enter();
         if (page == Destination.Settings)

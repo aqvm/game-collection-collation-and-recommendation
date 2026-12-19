@@ -302,13 +302,32 @@ The sprint starts with its feasibility gate and builds nothing until DLC ownersh
 
 **Outcome:** Opening the application regularly reveals something accurate, surprising, and motivating.
 
-- [ ] Implement versioned, evidence-backed insight templates and freshness/diversity rules.
-- [ ] Build the home surface around one fresh insight and an invitation to Tonight. It must not show the pick, which is only ever revealed after committing to a mood (Sprint 5).
-- [ ] Add genre radar by playtime and by count.
-- [ ] Add backlog, recommendation-dimension coverage, and ownership-by-platform visualizations.
-- [ ] Add accessible tables, filters, definitions, confidence, and duplicate policies for charts.
-- [ ] Add reduced-motion, mute/volume, keyboard, focus, contrast, and screen-reader acceptance checks.
-- [ ] Measure scrolling, memory, artwork cache, and time-to-interactive.
+**First slice (2026-12-18), not yet tried by the person:** a Home page the app opens on, with one insight, the games behind it, a way to ask for another, and the way to Tonight without naming its pick. Seven kinds of insight, each with what it counted: never played, playtime held by the top five, a long favourite left for a year, nearly all achievements, a tag whose hours outrun its count, games dropped within an hour, and games finished. Playtime claims count only games on a platform that reports it; purgatory is left out. What was shown is saved (schema 14), so kinds take turns across launches.
+
+**Charts (2026-12-18), not yet tried by the person:** a Charts page (Ctrl+8) with a genre radar by count and by hours, games by status, how well each of the six scales is known, and games by platform. Each says what it counts, has a table of the same figures, and follows one platform filter. A game on several platforms counts under each and the page says so. Genres are a fixed list read from research tags.
+
+**Accessibility checks (2026-12-19):** tests on every page check that controls have a name to be read out, that Tab reaches them, that keyboard focus changes what is drawn, that reduced motion holds the page still, that text colours reach 4.5 to 1 on every surface, and that sound off or volume zero plays nothing. They found two faults, now fixed: a backlog row's buttons could not be reached or seen from the keyboard, and the faintest text was too faint on raised surfaces. **Still to be tried by a person:** a walk through with Narrator.
+
+**Measurements (2026-12-19), Release build on the development PC:**
+
+| What | Result |
+|------|--------|
+| Start to Home, real window, 2,000 games added by hand, no covers | 2.0 to 2.2 s, about 315 MB working set |
+| Laying out a page, 2,028 games, headless | 31 to 106 ms |
+| Scrolling the whole library grid, layout only, headless | median 2 ms a step, 95th 28 ms, worst 64 ms |
+| First sync of 2,028 games from a synthetic Steam | 3 s |
+| Cover cache on disk, 2,028 small synthetic covers | 38 MB (real covers are larger) |
+| Memory growth after scrolling past every cover | about 110 MB; at most 400 decoded covers are kept |
+
+Smoothness on a real screen has not been measured: headless drawing is done in software, so it says nothing about it. To repeat the headless figures, set `GAMELIBRARY_MEASURE` to a number of games and run `MeasurementTests` alone.
+
+- [x] Implement versioned, evidence-backed insight templates and freshness/diversity rules.
+- [x] Build the home surface around one fresh insight and an invitation to Tonight. It must not show the pick, which is only ever revealed after committing to a mood (Sprint 5).
+- [x] Add genre radar by playtime and by count.
+- [x] Add backlog, recommendation-dimension coverage, and ownership-by-platform visualizations.
+- [x] Add accessible tables, filters, definitions, confidence, and duplicate policies for charts.
+- [x] Add reduced-motion, mute/volume, keyboard, focus, contrast, and screen-reader acceptance checks.
+- [x] Measure scrolling, memory, artwork cache, and time-to-interactive.
 
 **Demo:** Repeated launches rotate non-repetitive, sourced insights; charts agree with filtered library facts; all delight features respect accessibility controls.
 

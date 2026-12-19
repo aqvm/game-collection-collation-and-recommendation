@@ -166,7 +166,7 @@ public sealed class TagMeaningTests
         await using (var connection = new SqliteConnection($"Data Source={path};Pooling=False"))
         {
             await connection.OpenAsync();
-            await connection.ExecuteAsync("DROP TABLE tag_meaning; DROP TABLE dlc; DROP TABLE dlc_check; DROP TABLE dlc_choice; PRAGMA user_version = 10;");
+            await connection.ExecuteAsync("DROP TABLE tag_meaning; DROP TABLE dlc; DROP TABLE dlc_check; DROP TABLE dlc_choice; DROP TABLE insight_seen; PRAGMA user_version = 10;");
         }
 
         var (database, report) = await Database.OpenAsync(path);
