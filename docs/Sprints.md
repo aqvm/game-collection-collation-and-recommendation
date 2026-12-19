@@ -2,6 +2,8 @@
 
 Sprints are ordered capability increments, not calendar boxes. Each ends in working software or a decision that unblocks working software. A sprint may be split into smaller implementation tasks without changing its outcome.
 
+**Order agreed on 2026-12-12:** finish Sprint 4 with *what tags mean*, then interaction feel (5), missing DLC (6), insights and charts (7), installer and backup (8), Epic (9) and GOG (10). Notes written before that date use the old numbers, where 5 was insights, 6 Epic, 7 GOG and 8 the installer.
+
 ## Sprint 0 — Foundations and evidence
 
 **Outcome:** A buildable Windows-first solution with enforceable architecture, CI, a code-defined desktop shell, and resolved first-order technical unknowns.
@@ -90,63 +92,48 @@ Sprints are ordered capability increments, not calendar boxes. Each ends in work
 
 **Demo:** Move an individual slider, see the single recommendation and explanation change for the stated reason, correct bad metadata, reject it, and receive a new eligible game.
 
-## Sprint 5 — Delight and self-discovery
+### Follow-up: what tags mean
 
-**Outcome:** Opening the application regularly reveals something accurate, surprising, and motivating.
+**Outcome:** The scales mean what the person means by them, and a wrong meaning is corrected once for every game instead of once per game.
 
-- [ ] Implement versioned, evidence-backed insight templates and freshness/diversity rules.
-- [ ] Build the home surface around one fresh insight and the current one-game recommendation.
-- [ ] Add genre radar by playtime and by count.
-- [ ] Add backlog, recommendation-dimension coverage, and ownership-by-platform visualizations.
-- [ ] Add accessible tables, filters, definitions, confidence, and duplicate policies for charts.
-- [ ] Add reduced-motion, mute/volume, keyboard, focus, contrast, and screen-reader acceptance checks.
-- [ ] Measure scrolling, memory, artwork cache, and time-to-interactive.
+Sprint 4 stays open until this is done, because a recommendation is not defensible when its reasons are wrong. It comes before Sprint 5: a big reveal makes a badly reasoned pick worse.
 
-**Demo:** Repeated launches rotate non-repetitive, sourced insights; charts agree with filtered library facts; all delight features respect accessibility controls.
+**What is wrong.** The person was offered Hero Siege as a "thinking" game because it is tagged Bullet Hell. Checked against their library on 2026-12-12 (437 researched games):
 
-## Sprint 6 — Epic connection
+| Finding | Consequence |
+|---|---|
+| Bullet Hell, Souls-like, Difficult, Precision Platformer and Competitive all pull toward thinking. The table confuses *demanding* with *thoughtful*, and Intensity already measures demanding. | 162 games carry at least one of these tags. 72 of them lean toward thinking only because of them. |
+| Hero Siege's main tags (Action RPG, Hack and Slash, Action Roguelike) say nothing about thinking. | Two minor tags decided the scale alone. Gaps matter as much as wrong values. |
+| Likewise Relaxing and Cozy pull toward vibing, and Intensity already measures relaxing. | Vibing may be partly a copy of relaxing, so an intense game one can play on autopilot has nowhere to go. |
+| The library has 968 different tags, but 73 have any meaning, and the 30 most influential carry 88% of the effect. | Reviewing a few dozen tags fixes nearly everything. Reviewing all of them would be wasted effort. |
 
-**Outcome:** Add Epic ownership responsibly if the feasibility gate permits it; otherwise ship the best honest fallback.
+**First, better defaults (`TraitPolicy` v3):**
 
-- [ ] Complete Epic feasibility, terms, threat model, capability matrix, and fixture strategy.
-- [ ] Implement supported connection/local import/manual fallback according to the decision.
-- [ ] Reconcile Epic copies with existing identities and preferred-copy policy.
-- [ ] Add Epic-specific ownership nature, playtime/achievement limitations, health, and errors.
-- [ ] Detect and display wishlist flags only where responsibly available.
-- [ ] Exercise duplicates, purgatory, backlog, statistics, and recommendations across platforms.
+- [x] Agree with the person what thinking and vibing mean: *thinking* is stopping to plan, work out or decide; *vibing* is letting hands and instinct play. How hard or how calm a game is belongs to Intensity alone.
+- [x] Go through every table against that. Bullet Hell moves to vibing, and Difficult says nothing about thinking.
+- [x] Give meanings to common tags that have none, such as Action RPG, Action Roguelike, Turn-Based Combat and Tower Defense.
+- [x] The person reviews the most influential tags in one sitting, before the tables are changed.
+- [x] Turn the agreed examples into calibration tests, Hero Siege first. Report which games move, before and after.
 
-**Demo:** A Steam/Epic duplicate becomes one related library identity with two copies and a deterministic preferred copy—or the UI clearly explains the supported Epic fallback and missing capabilities.
+**Progress (2026-12-12):** The better defaults are done. The person reviewed suggested meanings for 58 tags and changed four: Casual and Relaxing lean further toward vibing than suggested, and Turn-Based and Resource Management are strongly thinking. On their library, 102 games changed sides between thinking and vibing: Hero Siege, Nuclear Throne and Dead Cells became vibing, and Disco Elysium became thinking. Thinking values that were only guesses fell from 60 to 3, and commitment guesses from 102 to 57. Dark Souls III counted as thinking in an earlier calibration test only because it is hard, so that test was changed on purpose.
 
-## Sprint 7 — GOG connection
+**Then, the person's own meanings, in the app:**
 
-**Outcome:** Add GOG under the same evidence and degradation standards.
+- [x] A "What tags mean" page listing tags by how much they affect this library. Each shows a few owned games that carry it and where it leans on each scale: one end, the other, or "says nothing".
+- [x] Correct it where it is noticed: a reason such as "Tagged Bullet Hell" opens that tag's meaning.
+- [x] Before saving, say how many games would move and name a few.
+- [x] Keep personal meanings apart from the defaults. They survive updates, can be undone and reset, and the explanation says when one was used.
+- [x] The order is fixed: a correction to one game beats a personal tag meaning, which beats the default.
+- [x] List common tags that still say nothing, so gaps are visible.
+- [x] When several single-game corrections disagree with the same tag, suggest changing the tag. Never change it unasked.
 
-- [ ] Complete GOG feasibility, terms, threat model, capability matrix, and fixture strategy.
-- [ ] Implement the supported connection/local import/manual fallback.
-- [ ] Reconcile GOG copies and product-separated editions.
-- [ ] Add GOG-specific limitations and connection health.
-- [ ] Validate three-platform statistics, duplicate policy, and wishlist flags.
+**Progress (2026-12-12):** The Tags page is built (Ctrl+6; Settings moved to Ctrl+7). Tag reasons in the detail pane and on Tonight open the tag, with a way straight back. Each scale offers five choices, and choosing what the app already thinks is not stored as a personal meaning. Personal meanings are stored separately (schema 11), and an upgrade backs the library up first. A suggestion needs three corrections that contradict the tag and more than twice as many as agree with it. The demo below runs as an automated UI test. On a copy of a real library (438 games, 968 tags), the preview matched what saving did, and undo restored every value. It remains for the person to try the page on their own library.
 
-**Demo:** A three-platform library remains responsive, explainable, and correct across refresh, disconnect, exclusion, and identity correction.
+**Not chosen:** correcting games one by one (hundreds of edits for one mistake), or learning meanings automatically or with AI (the reasons could no longer be trusted or explained).
 
-## Sprint 8 — Installable preview
+**Demo:** Open the reason "Tagged Bullet Hell", say it means vibing, see which games move, and watch the explanation change on all of them. Undo it, and they all return.
 
-**Outcome:** A non-developer can install, connect, understand, diagnose, and safely remove the Windows application.
-
-- [ ] Build guided first-run launcher discovery and explicit connection selection.
-- [ ] Package/sign Windows installer and clean uninstall behavior.
-- [ ] Add update policy and release-channel design.
-- [ ] Implement previewable diagnostic bundle with redaction tests.
-- [ ] Implement explicitly opt-in crash reporting with a published data contract.
-- [ ] Add backup/export and disaster-recovery workflow; cloud backup remains deferred.
-- [ ] Run security, accessibility, performance, migration, and fresh-machine release checks.
-- [ ] Publish privacy, security, contribution, support, and vulnerability-reporting documentation.
-
-**Demo:** A fresh Windows user installs, imports, understands active background work, exports diagnostics, restores a backup, and uninstalls cleanly.
-
-## Planned, position not yet decided
-
-### Interaction feel ("juice")
+## Sprint 5 — Interaction feel ("juice")
 
 **Outcome:** The app is fun simply to touch. Everything a person does gets an immediate, physical answer, and the moments that matter feel like they matter.
 
@@ -156,17 +143,29 @@ Today motion is a 3-pixel lift on cover hover and a few short fades. Panes and d
 - [ ] **First slice, tried by the person before going further:** covers that tilt and catch light under the pointer, backlog rows that lift and make room while dragged, and a real moment when a game is marked done.
 - [ ] Presses, toggles, chips and sliders that respond the instant they are touched.
 - [ ] Continuity: a cover travels into the detail pane, and panes, dialogs and notifications arrive from somewhere.
-- [ ] The Tonight reveal: the pick arrives with anticipation, and turning it down visibly sends it away.
+- [ ] The Tonight reveal, described below: set the mood, commit, then one game arrives with anticipation. Turning it down visibly sends it away.
 - [ ] Something to do just for fun, such as shuffling the library.
+- [ ] **Scales that read at a glance.** In "How it plays", the scale's name sits on the left of the line above the bar with "Sure" and "Correct" on the right, so the scale seems to run from Novelty to Correct. The real ends, Familiar and Novel, are below in fainter text. The two ends must be what the eye pairs with the bar, and the certainty and the correction must not look like an end. This applies everywhere scales appear: the detail pane, Tonight and its mood sliders. (From the person's testing on 2026-12-12.)
 - [ ] Optional sound, off by default, with volume and mute.
 - [ ] Reduced motion gives every moment a still equivalent. Keyboard, focus and screen-reader behaviour is unchanged.
 - [ ] Measure frame time while dragging and scrolling a real library. Motion never delays input.
+
+**The Tonight reveal.** Today the pick changes live as the sliders move. That invites nudging them until a game sounds good, which is browsing with extra steps and defeats the point of being given one answer. From the person's testing on 2026-12-12:
+
+- [ ] Opening Tonight shows only the mood sliders. No game, cover or score is on the page, and nothing about the answer leaks while a slider moves.
+- [ ] One button commits. It works with no slider touched, which means "surprise me".
+- [ ] The reveal is the biggest moment in the app: a short build-up, then the game, then why. A key press or click skips the build-up.
+- [ ] Going back to the sliders is always possible. It puts the game away again, and a new answer needs a new commitment.
+- [ ] "Not tonight" earns another reveal with the same mood. The next game is never shown in advance.
+- [ ] Correcting a scale or a tag after the reveal updates the explanation but never swaps the game underneath the person. The page offers to pick again instead.
+
+This replaces Sprint 4's "recompute when sliders change". The scoring does not change, only when it is shown.
 
 **Demo:** Someone who does not care about backlogs picks up the mouse and plays with the app for a minute. With reduced motion on, nothing is lost but the movement.
 
 **Depends on:** nothing. The Tonight reveal needs Sprint 4.
 
-### The full experience: missing DLC
+## Sprint 6 — The full experience: missing DLC
 
 **Outcome:** Before starting a game, the person can see whether it has gameplay-meaningful DLC they do not own, and about what completing it would cost at full price.
 
@@ -194,10 +193,64 @@ Today motion is a 3-pixel lift on cover hover and a few short fades. Panes and d
 
 **Depends on:** the research queue (Sprint 3).
 
+## Sprint 7 — Delight and self-discovery
+
+**Outcome:** Opening the application regularly reveals something accurate, surprising, and motivating.
+
+- [ ] Implement versioned, evidence-backed insight templates and freshness/diversity rules.
+- [ ] Build the home surface around one fresh insight and an invitation to Tonight. It must not show the pick, which is only ever revealed after committing to a mood (Sprint 5).
+- [ ] Add genre radar by playtime and by count.
+- [ ] Add backlog, recommendation-dimension coverage, and ownership-by-platform visualizations.
+- [ ] Add accessible tables, filters, definitions, confidence, and duplicate policies for charts.
+- [ ] Add reduced-motion, mute/volume, keyboard, focus, contrast, and screen-reader acceptance checks.
+- [ ] Measure scrolling, memory, artwork cache, and time-to-interactive.
+
+**Demo:** Repeated launches rotate non-repetitive, sourced insights; charts agree with filtered library facts; all delight features respect accessibility controls.
+
+## Sprint 8 — Installer and backup
+
+**Outcome:** A non-developer can install, connect, understand, diagnose, and safely remove the Windows application.
+
+- [ ] Build guided first-run launcher discovery and explicit connection selection.
+- [ ] Package/sign Windows installer and clean uninstall behavior.
+- [ ] Add update policy and release-channel design.
+- [ ] Implement previewable diagnostic bundle with redaction tests.
+- [ ] Implement explicitly opt-in crash reporting with a published data contract.
+- [ ] Add backup/export and disaster-recovery workflow; cloud backup remains deferred.
+- [ ] Run security, accessibility, performance, migration, and fresh-machine release checks.
+- [ ] Publish privacy, security, contribution, support, and vulnerability-reporting documentation.
+
+**Demo:** A fresh Windows user installs, imports, understands active background work, exports diagnostics, restores a backup, and uninstalls cleanly.
+
+## Sprint 9 — Epic connection
+
+**Outcome:** Add Epic ownership responsibly if the feasibility gate permits it; otherwise ship the best honest fallback.
+
+- [ ] **First, one short investigation of both Epic and GOG:** feasibility, terms, threat model and capability matrix. Its result decides whether each sprint goes ahead, and which comes first.
+- [ ] Choose the Epic fixture strategy.
+- [ ] Implement supported connection/local import/manual fallback according to the decision.
+- [ ] Reconcile Epic copies with existing identities and preferred-copy policy.
+- [ ] Add Epic-specific ownership nature, playtime/achievement limitations, health, and errors.
+- [ ] Detect and display wishlist flags only where responsibly available.
+- [ ] Exercise duplicates, purgatory, backlog, statistics, and recommendations across platforms.
+
+**Demo:** A Steam/Epic duplicate becomes one related library identity with two copies and a deterministic preferred copy—or the UI clearly explains the supported Epic fallback and missing capabilities.
+
+## Sprint 10 — GOG connection
+
+**Outcome:** Add GOG under the same evidence and degradation standards.
+
+- [ ] Confirm the GOG findings from Sprint 9's investigation and choose the fixture strategy.
+- [ ] Implement the supported connection/local import/manual fallback.
+- [ ] Reconcile GOG copies and product-separated editions.
+- [ ] Add GOG-specific limitations and connection health.
+- [ ] Validate three-platform statistics, duplicate policy, and wishlist flags.
+
+**Demo:** A three-platform library remains responsive, explainable, and correct across refresh, disconnect, exclusion, and identity correction.
+
 ## Later increments
 
 - [ ] Sale watching for missing DLC, with suggestions for when to complete a game.
-
 - [ ] macOS build, vault, packaging, launcher discovery, accessibility, and release validation.
 - [ ] Linux build, Wayland/X11 validation, vault, packaging, and launcher discovery.
 - [ ] Amazon Games feasibility and connector/fallback.

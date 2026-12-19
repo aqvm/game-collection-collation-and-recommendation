@@ -46,8 +46,9 @@ public sealed class LibraryView
 {
     private readonly Dictionary<GameId, LibraryEntry> _byId;
 
-    private LibraryView(IReadOnlyList<LibraryEntry> entries, IReadOnlyList<BacklogPlacement> backlog, IReadOnlyList<IdentityCandidate> identityCandidates, IReadOnlyList<RecommendationCandidate> candidates, IReadOnlyList<RecommendationEvent> recommendations, IReadOnlyDictionary<GameId, RecommendationFeedback> feedback, IReadOnlyList<IdentityDecision> decisions, TasteProfile taste, DateTimeOffset computedAt)
+    private LibraryView(IReadOnlyList<LibraryEntry> entries, IReadOnlyList<BacklogPlacement> backlog, IReadOnlyList<IdentityCandidate> identityCandidates, IReadOnlyList<RecommendationCandidate> candidates, IReadOnlyList<RecommendationEvent> recommendations, IReadOnlyDictionary<GameId, RecommendationFeedback> feedback, IReadOnlyList<IdentityDecision> decisions, TasteProfile taste, TagMeanings meanings, DateTimeOffset computedAt)
     {
+        Meanings = meanings;
         Taste = taste;
         Entries = entries;
         Backlog = backlog;
@@ -93,6 +94,9 @@ public sealed class LibraryView
     /// <summary>What this person's play says about their taste, from which novelty is judged.</summary>
     public TasteProfile Taste { get; }
 
+    /// <summary>The person's own meanings for tags, already applied to every game's scales.</summary>
+    public TagMeanings Meanings { get; }
+
     public LibraryEntry? Find(GameId id) => _byId.GetValueOrDefault(id);
 
     public LibraryEntry this[GameId id] => _byId[id];
@@ -118,7 +122,8 @@ public sealed class LibraryView
         var backlog = BacklogPolicy.Rank(facts, now);
         var placements = backlog.ToDictionary(placement => placement.GameId);
 
-        // Traits: evidence as gathered, judged against this person's taste, with their corrections on top.
+        // Traits: evidence as gathered, judged by this person's taste and what tags mean to them, with their corrections on top.
+        var meanings = new TagMeanings(snapshot.TagMeanings);
         var evidenceByGame = snapshot.Evidence.ToLookup(item => item.GameId);
         var attemptsByGame = snapshot.Attempts.ToLookup(attempt => attempt.GameId);
         var overrides = snapshot.Overrides.ToDictionary(item => (item.GameId, item.Trait), item => item.Value);
@@ -131,7 +136,7 @@ public sealed class LibraryView
         var taste = TraitPolicy.Taste(snapshot.Games.Select(TraitFactsOf));
         IReadOnlyList<TraitAssessment> TraitsOf(Game game) =>
         [
-            .. TraitPolicy.Assess(TraitFactsOf(game), taste, now)
+            .. TraitPolicy.Assess(TraitFactsOf(game), taste, now, meanings)
                 .Select(assessment => overrides.TryGetValue((game.Id, assessment.Trait), out var value) ? assessment with { Override = value } : assessment),
         ];
 
@@ -182,6 +187,6 @@ public sealed class LibraryView
             snapshot.Games.Where(game => !game.IsExcluded),
             (first, second) => keptSeparate.Any(decision => decision.Concerns(first, second)));
 
-        return new LibraryView(entries, backlog, identityCandidates, candidates, answers, feedback, [.. snapshot.Decisions.OrderByDescending(decision => decision.DecidedAt)], taste, now);
+        return new LibraryView(entries, backlog, identityCandidates, candidates, answers, feedback, [.. snapshot.Decisions.OrderByDescending(decision => decision.DecidedAt)], taste, meanings, now);
     }
 }

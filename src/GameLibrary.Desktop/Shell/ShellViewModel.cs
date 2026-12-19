@@ -8,6 +8,7 @@ using GameLibrary.Desktop.Features.Connections;
 using GameLibrary.Desktop.Features.Identity;
 using GameLibrary.Desktop.Features.Library;
 using GameLibrary.Desktop.Features.Settings;
+using GameLibrary.Desktop.Features.Tags;
 using GameLibrary.Desktop.Features.Tonight;
 using GameLibrary.Domain;
 using GameLibrary.Infrastructure;
@@ -56,7 +57,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             new(Destination.Backlog, "Backlog", Icons.Backlog, "Ctrl+3"),
             new(Destination.Duplicates, "Duplicates", Icons.Duplicates, "Ctrl+4"),
             new(Destination.Connections, "Connections", Icons.Connections, "Ctrl+5"),
-            new(Destination.Settings, "Settings", Icons.Settings, "Ctrl+6"),
+            new(Destination.Tags, "Tags", Icons.Tag, "Ctrl+6"),
+            new(Destination.Settings, "Settings", Icons.Settings, "Ctrl+7"),
         ];
     }
 
@@ -103,6 +105,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     public ConnectionsViewModel? Connections { get; private set; }
 
+    public TagsViewModel? Tags { get; private set; }
+
     public SettingsViewModel? Settings { get; private set; }
 
     public AppServices? Services => _services;
@@ -128,9 +132,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Backlog = new BacklogViewModel(workspace);
         Duplicates = new DuplicatesViewModel(workspace);
         Connections = new ConnectionsViewModel(workspace);
+        Tags = new TagsViewModel(workspace);
         Settings = new SettingsViewModel(workspace);
         workspace.ViewChanged += OnViewChanged;
         workspace.NavigationRequested += (page, game) => Show(page, game);
+        workspace.TagRequested += OpenTag;
         OnViewChanged(workspace.View);
 
         Motion.Preference = (await _services.Settings.LoadAsync(CancellationToken.None)).Motion;
@@ -168,6 +174,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         if (!IsReady && Library is null)
             return;
+        Tags!.IsShown = page == Destination.Tags;
         foreach (var item in Navigation)
             item.IsSelected = item.Page == page;
         CurrentPage = page switch
@@ -177,6 +184,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             Destination.Backlog => Backlog,
             Destination.Duplicates => Duplicates,
             Destination.Connections => Connections,
+            Destination.Tags => Tags,
             _ => Settings,
         };
         if (page == Destination.Library && game is { } shown)
@@ -185,8 +193,18 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             Backlog!.Highlight(highlighted);
         if (page == Destination.Tonight)
             Tonight!.Refresh();
+        if (page == Destination.Tags)
+            Tags.Enter();
         if (page == Destination.Settings)
             Settings!.Refresh();
+    }
+
+    /// <summary>Opens a tag from wherever it was noticed, so the person can go straight back there.</summary>
+    private void OpenTag(string tag)
+    {
+        var from = Navigation.FirstOrDefault(item => item.IsSelected)?.Page;
+        Show(Destination.Tags);
+        Tags!.Open(tag, from == Destination.Tags ? null : from);
     }
 
     private void OnViewChanged(LibraryView view)

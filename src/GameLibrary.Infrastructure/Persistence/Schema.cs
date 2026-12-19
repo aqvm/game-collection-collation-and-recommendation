@@ -3,7 +3,7 @@ namespace GameLibrary.Infrastructure.Persistence;
 /// <summary>The current database schema. The version is kept in SQLite's <c>user_version</c>.</summary>
 internal static class Schema
 {
-    public const int Version = 10;
+    public const int Version = 11;
 
     public const string Create = """
         CREATE TABLE game (
@@ -148,7 +148,19 @@ internal static class Schema
             value       REAL NULL,
             changed_at  TEXT NOT NULL
         );
-        """ + Recommendations;
+        """ + Recommendations + TagMeanings;
+
+    /// <summary>What tags mean to the person. A row with no pull says the tag means nothing on that scale; no row means the default.</summary>
+    private const string TagMeanings = """
+
+        CREATE TABLE tag_meaning (
+            tag         TEXT NOT NULL COLLATE NOCASE,
+            trait       TEXT NOT NULL,
+            pull        REAL NULL CHECK (pull BETWEEN 0 AND 1),
+            changed_at  TEXT NOT NULL,
+            PRIMARY KEY (tag, trait)
+        );
+        """;
 
     /// <summary>Answers to recommendations, each with the inputs and score that produced it, and the never-recommend list.</summary>
     private const string Recommendations = """
@@ -218,6 +230,7 @@ internal static class Schema
         );
         """),
         (10, Recommendations),
+        (11, TagMeanings),
     ];
 
     /// <summary>The first version of the current format; older databases take the legacy path.</summary>

@@ -66,7 +66,7 @@ Heuristics are suggestions, not irreversible facts:
 
 Thresholds belong in versioned policy/configuration and must be tested at boundaries.
 
-## As implemented (schema version 9)
+## As implemented (schema version 11)
 
 | Table | Holds |
 |---|---|
@@ -81,12 +81,14 @@ Thresholds belong in versioned policy/configuration and must be tested at bounda
 | `evidence` | The latest evidence per game and source, kept exactly as retrieved: weighted tags, completion times, and a reference to where it came from. |
 | `research_attempt` | When each source was last asked about each game, and whether it found something, nothing, or failed. |
 | `trait_override`, `trait_override_history` | The person's corrections of the six scales, and every change to them. |
+| `tag_meaning` | What a tag means to the person on one scale, where they disagree with the app. No pull means the tag says nothing there; no row means the app's default. |
+| `recommendation`, `never_recommend` | Each answer to a recommendation with the inputs and score that produced it, and the games never to suggest. |
 
-The six scale values are derived, like the backlog: `TraitPolicy` recomputes them from stored evidence whenever the library loads, so a changed policy never needs the sources asked again. A correction is applied on top and never overwritten by research.
+The six scale values are derived, like the backlog: `TraitPolicy` recomputes them from stored evidence whenever the library loads, so a changed policy never needs the sources asked again. A correction to one game beats a personal tag meaning, which beats the default in `TraitPolicy`. Neither is overwritten by research or by an update.
 
 Lifecycle provenance decides precedence: a suggestion from activity (`Inferred`) is offered and never overwrites a `User` or `Imported` state. The backlog score (`BacklogPolicy`, version 1) adds named contributions: intent from the lifecycle state, time invested in an unfinished game, time untouched, nearly complete achievements, and a penalty when a superseding edition is owned. The detail pane and backlog show each contribution.
 
-Version 8 libraries gain the research tables in one upgrade step, after a backup. Databases from releases before the rewrite (schema 1–7) are backed up, brought to version 7 along the original steps, then reshaped into the current version in one transaction. Legacy lifecycle states are kept as `Inferred`, so they can be confirmed. The legacy opt-in backlog order is not carried over, because every active game now starts in the backlog.
+Version 8 and later libraries gain the missing tables in order, after a backup: research (9), recommendations (10), personal tag meanings (11). Databases from releases before the rewrite (schema 1–7) are backed up, brought to version 7 along the original steps, then reshaped into the current version in one transaction. Legacy lifecycle states are kept as `Inferred`, so they can be confirmed. The legacy opt-in backlog order is not carried over, because every active game now starts in the backlog.
 
 ## Manual import
 

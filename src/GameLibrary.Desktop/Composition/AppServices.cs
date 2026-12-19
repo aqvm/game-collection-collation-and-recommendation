@@ -10,6 +10,7 @@ using GameLibrary.Application.Import;
 using GameLibrary.Application.Library;
 using GameLibrary.Application.Ports;
 using GameLibrary.Application.Steam;
+using GameLibrary.Application.Tags;
 using GameLibrary.Infrastructure;
 using GameLibrary.Infrastructure.Artwork;
 using GameLibrary.Infrastructure.Logging;
@@ -70,6 +71,7 @@ internal sealed class AppServices : IAsyncDisposable
         Curation = new CurationService(Store, Library, Time);
         Identity = new IdentityService(Store, Library);
         Recommendations = new RecommendationService(Store, Library, Time);
+        Tags = new TagMeaningService(Store, Library, Time);
         Import = new ManualImportService(Store, Library);
         Settings = Store;
         Vault = profile.CreateVault();
@@ -103,6 +105,8 @@ internal sealed class AppServices : IAsyncDisposable
     public IdentityService Identity { get; }
 
     public RecommendationService Recommendations { get; }
+
+    public TagMeaningService Tags { get; }
 
     public ManualImportService Import { get; }
 

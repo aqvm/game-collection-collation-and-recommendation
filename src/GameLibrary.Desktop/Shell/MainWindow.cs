@@ -14,6 +14,7 @@ using GameLibrary.Desktop.Features.Connections;
 using GameLibrary.Desktop.Features.Identity;
 using GameLibrary.Desktop.Features.Library;
 using GameLibrary.Desktop.Features.Settings;
+using GameLibrary.Desktop.Features.Tags;
 using GameLibrary.Desktop.Features.Tonight;
 using GameLibrary.Desktop.Markup;
 
@@ -40,6 +41,7 @@ internal sealed class MainWindow : Window
         DataTemplates.Add(new FuncDataTemplate<BacklogViewModel>((_, _) => new BacklogPage()));
         DataTemplates.Add(new FuncDataTemplate<DuplicatesViewModel>((_, _) => new DuplicatesPage()));
         DataTemplates.Add(new FuncDataTemplate<ConnectionsViewModel>((_, _) => new ConnectionsPage()));
+        DataTemplates.Add(new FuncDataTemplate<TagsViewModel>((_, _) => new TagsPage()));
         DataTemplates.Add(new FuncDataTemplate<SettingsViewModel>((_, _) => new SettingsPage()));
 
         var pages = new TransitioningContentControl().Named("Page").Bound(ContentControl.ContentProperty, Bindings.Of((ShellViewModel vm) => vm.CurrentPage));

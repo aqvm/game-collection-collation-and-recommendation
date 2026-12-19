@@ -55,6 +55,8 @@ internal static class Icons
 
     public static readonly Geometry Sparkle = Geometry.Parse("M12 2l2.1 5.9L20 10l-5.9 2.1L12 18l-2.1-5.9L4 10l5.9-2.1z M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z");
 
+    public static readonly Geometry Tag = Geometry.Parse("M3 3h9l9.4 9.4a1.5 1.5 0 0 1 0 2.1l-6.9 6.9a1.5 1.5 0 0 1-2.1 0L3 12z M7.5 5.5a2 2 0 1 0 0 4a2 2 0 1 0 0-4z");
+
     public static readonly Geometry Merge = Geometry.Parse("M6 3h2v4.6l4 4 4-4V3h2v5.4l-5 5V21h-2v-7.6l-5-5z");
 
     public static readonly Geometry Split = Geometry.Parse("M11 3h2v7.6l5 5V21h-2v-4.6l-4-4-4 4V21H6v-5.4l5-5z");

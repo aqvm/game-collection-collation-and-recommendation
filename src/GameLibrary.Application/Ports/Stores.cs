@@ -14,9 +14,10 @@ public sealed record LibrarySnapshot(
     IReadOnlyList<TraitOverride> Overrides,
     IReadOnlyList<ResearchAttempt> Attempts,
     IReadOnlyList<RecommendationEvent> Recommendations,
-    IReadOnlySet<GameId> NeverRecommend)
+    IReadOnlySet<GameId> NeverRecommend,
+    IReadOnlyList<TagMeaning> TagMeanings)
 {
-    public static LibrarySnapshot Empty { get; } = new([], [], [], [], [], new Dictionary<GameId, CoverArt>(), [], [], [], [], new HashSet<GameId>());
+    public static LibrarySnapshot Empty { get; } = new([], [], [], [], [], new Dictionary<GameId, CoverArt>(), [], [], [], [], new HashSet<GameId>(), []);
 }
 
 /// <summary>A cached cover image and the colour drawn from it.</summary>
@@ -107,6 +108,13 @@ public interface IResearchStore
 
     /// <summary>Sets or (with null) clears a correction. Every change is kept in the correction history.</summary>
     Task SetTraitOverrideAsync(GameId game, Trait trait, double? value, DateTimeOffset changedAt, CancellationToken cancellationToken);
+}
+
+/// <summary>The person's own meanings for tags, kept apart from the app's defaults.</summary>
+public interface ITagMeaningStore
+{
+    /// <summary>Saves what one tag means on the given scales, in one transaction. A null meaning returns that scale to the default.</summary>
+    Task SetTagMeaningsAsync(string tag, IReadOnlyDictionary<Trait, PersonalMeaning?> changes, DateTimeOffset changedAt, CancellationToken cancellationToken);
 }
 
 /// <summary>What the person said to each recommendation, and the games they never want recommended.</summary>
