@@ -37,6 +37,25 @@ public sealed class HomeTests
     }
 
     [AvaloniaFact]
+    public async Task A_corrected_title_reaches_the_games_under_the_insight()
+    {
+        await using var session = await UiSession.OpenAsync(startPage: Destination.Home);
+        var home = session.Shell.Home!;
+        await home.Pending;
+        await session.SettleAsync();
+        var shown = home.Games[0];
+        var copy = session.Workspace.View.Find(shown.Id)!.Copies.Single();
+        var corrected = shown.Title + " Remastered";
+        session.Steam.Renamed[int.Parse(copy.Key.ProductId, System.Globalization.CultureInfo.InvariantCulture)] = corrected;
+
+        await session.Services.Steam.SyncAsync();
+        await session.SettleAsync(() => home.Pending.IsCompleted && session.Workspace.View.Find(shown.Id)!.Title == corrected);
+        await home.Pending;
+
+        Assert.Equal(corrected, home.Games.Single(game => game.Id == shown.Id).Title);
+    }
+
+    [AvaloniaFact]
     public async Task An_empty_library_is_told_how_to_begin()
     {
         await using var session = await UiSession.OpenAsync(seed: false, startPage: Destination.Home);

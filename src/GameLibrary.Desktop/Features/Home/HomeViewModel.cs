@@ -112,7 +112,7 @@ internal sealed partial class HomeViewModel : ObservableObject
                 new RelayCommand(() => _workspace.Navigate(Destination.Library, entry.Id)))),
         ];
         // The same games keep their covers, rather than blinking out and back.
-        if (!games.Select(game => (game.Id, game.CoverPath)).SequenceEqual(Games.Select(game => (game.Id, game.CoverPath))))
+        if (!games.Select(game => (game.Id, game.Title, game.CoverPath)).SequenceEqual(Games.Select(game => (game.Id, game.Title, game.CoverPath))))
             Games = games;
     }
 }

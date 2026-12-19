@@ -192,6 +192,9 @@ internal sealed class FakeSteam : ISteamApiFactory, ISteamApi
     /// <summary>Games bought since the account was first synced.</summary>
     public List<ObservedCopy> Bought { get; } = [];
 
+    /// <summary>Titles the store has corrected since, by app.</summary>
+    public Dictionary<int, string> Renamed { get; } = [];
+
     public ISteamApi Create(string apiKey) => apiKey == RejectKey ? new Rejecting() : this;
 
     public Task<string> ResolveProfileAsync(string profile, CancellationToken cancellationToken) => Task.FromResult(SyntheticLibrary.SteamId);
@@ -200,7 +203,7 @@ internal sealed class FakeSteam : ISteamApiFactory, ISteamApi
         => Task.FromResult(new OwnershipObservation(Platforms.Steam, steamId,
             [.. SyntheticLibrary.Steam.Select(game => new ObservedCopy(
                 game.AppId.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                game.Title,
+                Renamed.GetValueOrDefault(game.AppId, game.Title),
                 game.Minutes,
                 game.DaysSincePlayed is { } days ? SyntheticLibrary.Now.AddDays(-days) : null)), .. Bought],
             SyntheticLibrary.Now, "{}"));
