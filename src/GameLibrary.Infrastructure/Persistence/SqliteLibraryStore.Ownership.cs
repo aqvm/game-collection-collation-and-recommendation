@@ -162,6 +162,8 @@ public sealed partial class SqliteLibraryStore
         => database.TransactAsync((connection, transaction) => connection.ExecuteAsync("""
             DELETE FROM observation WHERE platform = $platform;
             DELETE FROM sync_run WHERE platform = $platform;
+            DELETE FROM dlc_check WHERE $platform = 'Steam';
+            DELETE FROM dlc_choice WHERE $platform = 'Steam';
             DELETE FROM copy WHERE platform = $platform;
             DELETE FROM game WHERE merged_into IS NULL AND NOT EXISTS (SELECT 1 FROM copy WHERE copy.game_id = game.id);
             """, new { platform }, transaction, cancellationToken), cancellationToken);

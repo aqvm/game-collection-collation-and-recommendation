@@ -277,14 +277,20 @@ The sprint starts with its feasibility gate and builds nothing until DLC ownersh
 | Whether DLC is gameplay or cosmetic | No source says so directly. Steam gives the parent game's tags to its DLC, so tags do not help. Names and descriptions do ("expansion", "story pack" against "portrait", "soundtrack"). IGDB separates expansions from other DLC. |
 | **Which DLC the person owns** | **Unproven, and the sprint depends on it.** Steam's owned-games list leaves DLC out. `IStoreBrowseService/GetDLCForApps` is described by others as returning owned DLC, but refuses anonymous calls and has not been tried with a person's key. The fallbacks are reading Steam's local files, or the person ticking what they own. Never a Steam password or browser cookie. |
 
-- [ ] Settle DLC ownership and record the terms. If nothing automatic works, decide whether ticking by hand is worth shipping.
-- [ ] Model DLC as belonging to a game, never as a library game of its own. Keep the observed price with its currency, country and date.
-- [ ] `DlcPolicy`: gameplay, cosmetic or unsure, with the reason shown. The person's correction wins and survives later checks.
-- [ ] Avoid counting twice: season passes and bundles that contain other DLC, free DLC, unreleased DLC, and DLC no longer sold.
-- [ ] Flag games with missing gameplay DLC on their cover, with a library filter.
-- [ ] In the detail pane: what is owned, what is missing, each base price, and the total, labelled as an estimate with its date.
-- [ ] On Tonight: say when the pick has missing gameplay DLC. Never hide a game for it unless the person asks.
-- [ ] Refresh through the research queue, backlog first, with the same politeness rules.
+**Progress (2026-12-18):** The gate is settled: Steam will not say. `GetDLCForApps` refused the person's Web API key (401) for five games while the same key read their owned games (200), and a [community dump of Steam's definitions](https://github.com/SteamDatabase/Protobufs/blob/master/webui/service_storebrowse.proto) names no ownership field anyway. Local files are partial: of 464 owned Steam games 104 are installed, and 8 of those list DLC files, 14 DLC in all. The person chose to tick by hand, with those files pre-ticking what they prove.
+
+**First slice (2026-12-18), not yet tried by the person:** a DLC section in the detail pane. **Check for DLC** asks Steam's store; each item shows its full US price, a judgement of gameplay, unsure or cosmetic with the reason, and a tick for owning it. Ticks and corrections are stored apart from the store's facts (schema 12) and can be undone. Passes, unreleased, free and unsold items are never added to the total. The judgement only trusts plain words. On real data that leaves all 12 Sims 3 expansions and several large Stellaris ones "unsure", so they are not counted until marked. IGDB, which separates expansions, is the next thing to try for them. The person has since tried this slice and said it works.
+
+**Rest of the sprint (2026-12-18), not yet tried by the person:** a badge on covers and a **Missing DLC** filter; a line on Tonight that does not change which game is picked; a background round after research, backlog first, two seconds between games, a month before asking again, five minutes' wait when the store says it is busy, and a stop button (schema 13); and IGDB marking expansions when it is connected. The IGDB query is tested against recorded shapes only, not the live service. A game checked before IGDB was connected gains its marks at the next check. Passes and bundles stay left out of the total rather than being unpicked into what they contain.
+
+- [x] Settle DLC ownership and record the terms. If nothing automatic works, decide whether ticking by hand is worth shipping.
+- [x] Model DLC as belonging to a game, never as a library game of its own. Keep the observed price with its currency, country and date.
+- [x] `DlcPolicy`: gameplay, cosmetic or unsure, with the reason shown. The person's correction wins and survives later checks.
+- [x] Avoid counting twice: season passes and bundles that contain other DLC, free DLC, unreleased DLC, and DLC no longer sold.
+- [x] Flag games with missing gameplay DLC on their cover, with a library filter.
+- [x] In the detail pane: what is owned, what is missing, each base price, and the total, labelled as an estimate with its date.
+- [x] On Tonight: say when the pick has missing gameplay DLC. Never hide a game for it unless the person asks.
+- [x] Refresh through the research queue, backlog first, with the same politeness rules.
 
 **Demo:** Open a strategy game with many expansions, see which gameplay DLC is missing and what it costs at full price, correct one misjudged item, and watch the flag and total update.
 

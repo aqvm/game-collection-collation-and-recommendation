@@ -177,6 +177,12 @@ internal sealed class TonightPage : View<TonightViewModel>
         var explanation = Ui.Text(null, "wrap").Named("TonightExplanation").Bound(TextBlock.TextProperty, B(vm => vm.Explanation));
         explanation.FontSize = TypeScale.Heading;
 
+        // Said beside the reasons, never counted among them: missing DLC does not change which game is picked.
+        var dlc = Ui.Columns("Auto,*", Icons.Glyph(Icons.Plus, 12, Palette.Brush(Palette.TextMuted)),
+                Ui.Text(null, "muted", "wrap").Named("TonightDlc").Bound(TextBlock.TextProperty, B(vm => vm.DlcNote))
+                    .Also(text => text.Margin = new Thickness(Space.S, 0, 0, 0)))
+            .VisibleWhen((TonightViewModel vm) => vm.HasDlcNote);
+
         var again = Ui.Card(Ui.Columns("*,Auto",
             Ui.Text(null, "wrap").Bound(TextBlock.TextProperty, B(vm => vm.PickAgainReason)).Also(text => text.VerticalAlignment = VerticalAlignment.Center),
             Ui.Button(Icons.Sparkle, "Pick again", classes: ["subtle"]).Bound(Button.CommandProperty, B(vm => vm.PickAgainCommand))
@@ -214,7 +220,7 @@ internal sealed class TonightPage : View<TonightViewModel>
                 }),
             }.Bound(ContentControl.ContentProperty, B(vm => vm.Pick)));
 
-        var column = Ui.Column(Space.L, back, _pick, explanation, again, accepted, answers, reasons, scales);
+        var column = Ui.Column(Space.L, back, _pick, explanation, dlc, again, accepted, answers, reasons, scales);
         column.MaxWidth = AnswerWidth;
         column.Margin = new Thickness(Space.XXL, 0, Space.XXL, Space.XXL);
         var scroll = Ui.Scroll(column).Named("TonightAnswer");
@@ -222,7 +228,7 @@ internal sealed class TonightPage : View<TonightViewModel>
         scroll.Focusable = true;
         scroll.FocusAdorner = null;
         scroll.IsVisible = false;
-        return (scroll, [explanation, accepted, answers, again, back, reasons, scales]);
+        return (scroll, [explanation, dlc, accepted, answers, again, back, reasons, scales]);
     }
 
     private Panel Game(PickViewModel game)

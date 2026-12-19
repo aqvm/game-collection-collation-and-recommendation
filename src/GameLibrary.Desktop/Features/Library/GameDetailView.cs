@@ -139,6 +139,7 @@ internal sealed class GameDetailView : View<GameDetailViewModel>
             status,
             backlog,
             scales,
+            DlcSection.Build(),
             copies,
             related,
             purgatory);

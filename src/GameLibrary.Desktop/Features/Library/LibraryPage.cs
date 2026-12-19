@@ -69,14 +69,14 @@ internal sealed partial class LibraryPage : View<LibraryViewModel>
             ItemTemplate = Ui.Template<StateFilterViewModel>(filter => new ToggleButton
             {
                 Content = Ui.Row(6,
-                    filter.State is { } state ? Ui.Dot(Palette.For(state), 7) : null,
+                    filter.State is { } state ? Ui.Dot(Palette.For(state), 7) : filter.Label == "Missing DLC" ? Icons.Glyph(Icons.Plus, 10) : null,
                     Ui.Text(filter.Label),
                     Ui.Text(null, "faint").Bound(TextBlock.TextProperty, Bindings.Of((StateFilterViewModel f) => f.Count, count => count.ToString(System.Globalization.CultureInfo.CurrentCulture))).HopsWith(TextBlock.TextProperty)),
                 Command = filter.ChooseCommand,
             }.Styled("chip").Sparkling(filter.State is { } own ? Palette.For(own) : Palette.AccentHover)
              .Bound(ToggleButton.IsCheckedProperty, Bindings.Of((StateFilterViewModel f) => f.IsSelected))
-             .Bound(IsVisibleProperty, Bindings.Of((StateFilterViewModel f) => f.Count, count => count > 0 || filter.State is null))),
-        }.Bound(ItemsControl.ItemsSourceProperty, B(vm => vm.StateFilters));
+             .Bound(IsVisibleProperty, Bindings.Of((StateFilterViewModel f) => f.Count, count => count > 0 || filter.Label == "All" || filter.IsSelected))),
+        }.Bound(ItemsControl.ItemsSourceProperty, B(vm => vm.Chips));
 
         var filters = Ui.Columns("Auto,*",
             segmented.Also(border => border.VerticalAlignment = VerticalAlignment.Top),
@@ -210,6 +210,18 @@ internal sealed partial class LibraryPage : View<LibraryViewModel>
                     Ui.Text(null, "caption", "muted", "wrap").Bound(TextBlock.TextProperty, B(vm => vm.ResearchStatus)).Named("ResearchStatus"),
                     Ui.Button(Icons.Sparkle, "Research now", classes: ["subtle", "small"]).Bound(Button.CommandProperty, B(vm => vm.ResearchNowCommand))
                         .Tip("Ask the research sources about games not yet described").Named("ResearchNow")
+                        .Also(button => button.HorizontalAlignment = HorizontalAlignment.Left)),
+                Parts.Section("DLC",
+                    Ui.Text("Steam's store is asked about one game at a time, and again after a month. Which DLC you own is yours to tick.", "caption", "faint", "wrap"),
+                    new ProgressBar { Minimum = 0, Maximum = 100 }
+                        .Bound(ProgressBar.ValueProperty, B(vm => vm.DlcProgress, progress => progress ?? 0))
+                        .VisibleWhen((LibraryViewModel vm) => vm.IsCheckingDlc),
+                    Ui.Text(null, "caption", "muted", "wrap").Bound(TextBlock.TextProperty, B(vm => vm.DlcStatus)).Named("DlcRefreshStatus"),
+                    Ui.Button(Icons.Sync, "Check all for DLC", classes: ["subtle", "small"]).Bound(Button.CommandProperty, B(vm => vm.CheckAllDlcCommand))
+                        .Named("CheckAllDlc").VisibleWhen((LibraryViewModel vm) => !vm.IsCheckingDlc)
+                        .Also(button => button.HorizontalAlignment = HorizontalAlignment.Left),
+                    Ui.Button(Icons.Pause, "Stop checking", classes: ["subtle", "small"]).Bound(Button.CommandProperty, B(vm => vm.StopDlcCommand))
+                        .Named("StopDlc").VisibleWhen((LibraryViewModel vm) => vm.IsCheckingDlc)
                         .Also(button => button.HorizontalAlignment = HorizontalAlignment.Left)),
                 Ui.Text("Select a game to see its copies, status and place in the backlog. Ctrl-click or Shift-click to select several.", "caption", "faint", "wrap"))
                 .Also(column => column.Margin = new Thickness(Space.XL, Space.XXL, Space.XL, Space.XL)),

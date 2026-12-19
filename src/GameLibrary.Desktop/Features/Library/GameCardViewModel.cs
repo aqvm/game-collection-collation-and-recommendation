@@ -46,6 +46,9 @@ internal sealed partial class GameCardViewModel : ObservableObject
     public partial bool HasSuggestion { get; private set; }
 
     [ObservableProperty]
+    public partial bool HasMissingDlc { get; private set; }
+
+    [ObservableProperty]
     public partial bool IsSelected { get; set; }
 
     public void Update(LibraryEntry entry, string? coverPath, DateTimeOffset now)
@@ -59,5 +62,6 @@ internal sealed partial class GameCardViewModel : ObservableObject
         Accent = entry.Artwork?.AccentArgb;
         IsPinned = entry.Backlog.IsPinned && !entry.Game.IsExcluded;
         HasSuggestion = entry.Suggestion is not null;
+        HasMissingDlc = entry.HasMissingDlc;
     }
 }
