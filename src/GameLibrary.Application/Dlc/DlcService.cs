@@ -138,7 +138,13 @@ public sealed class DlcService(IDlcSource source, IDlcStore store, LibraryState 
     {
         var items = await source.FetchAsync(appId, cancellationToken).ConfigureAwait(false);
         items = await MarkExpansionsAsync(appId, items, cancellationToken).ConfigureAwait(false);
-        await store.SaveDlcAsync(new DlcListing(appId, time.GetUtcNow(), items), cancellationToken).ConfigureAwait(false);
+        var listing = new DlcListing(appId, time.GetUtcNow(), items);
+        await store.SaveDlcAsync(listing, cancellationToken).ConfigureAwait(false);
+
+        // Disconnecting removes the credentials, then deletes. A check still under way can save after that delete, so
+        // it looks again once it has saved, and takes back what it may no longer keep.
+        if (items.Any(item => item.IsListedExpansion) && !await expansions!.IsReadyAsync(cancellationToken).ConfigureAwait(false))
+            await store.SaveDlcAsync(listing with { Items = [.. items.Select(item => item with { IsListedExpansion = false })] }, cancellationToken).ConfigureAwait(false);
     }
 
     private Task PauseAsync(TimeSpan duration, CancellationToken cancellationToken)
@@ -146,17 +152,18 @@ public sealed class DlcService(IDlcSource source, IDlcStore store, LibraryState 
 
     /// <summary>
     /// Adds what the second source knows. It is only ever a help: when it cannot be asked, the check still succeeds
-    /// and what it said last time is kept.
+    /// and what it said last time is kept. Once it is disconnected, nothing it said is kept.
     /// </summary>
     private async Task<IReadOnlyList<DlcItem>> MarkExpansionsAsync(string appId, IReadOnlyList<DlcItem> items, CancellationToken cancellationToken)
     {
         if (expansions is null || items.Count == 0)
             return items;
+        if (!await expansions.IsReadyAsync(cancellationToken).ConfigureAwait(false))
+            return items;
         IReadOnlySet<string>? found = null;
         try
         {
-            if (await expansions.IsReadyAsync(cancellationToken).ConfigureAwait(false))
-                found = await expansions.FindExpansionsAsync([.. items.Select(item => item.Id)], cancellationToken).ConfigureAwait(false);
+            found = await expansions.FindExpansionsAsync([.. items.Select(item => item.Id)], cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is SourceRefusedException or SourceBusyException or HttpRequestException or JsonException or InvalidOperationException
             || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested))
@@ -173,19 +180,25 @@ public sealed class DlcService(IDlcSource source, IDlcStore store, LibraryState 
 
     /// <summary>Records that these are, or are not, owned.</summary>
     public Task<Change> SetOwnedAsync(IReadOnlyCollection<string> dlcIds, bool owned, string description, CancellationToken cancellationToken = default)
-        => ChangeAsync(dlcIds, choice => choice with { Owned = owned }, description, cancellationToken);
+        => ChangeAsync(dlcIds, choice => choice with { Owned = owned }, (now, was) => now with { Owned = was.Owned }, description, cancellationToken);
 
     /// <summary>Records the person's own judgement of what an item is.</summary>
     public Task<Change> SetKindAsync(string dlcId, DlcKind kind, string description, CancellationToken cancellationToken = default)
-        => ChangeAsync([dlcId], choice => choice with { Kind = kind }, description, cancellationToken);
+        => ChangeAsync([dlcId], choice => choice with { Kind = kind }, (now, was) => now with { Kind = was.Kind }, description, cancellationToken);
 
-    private async Task<Change> ChangeAsync(IReadOnlyCollection<string> dlcIds, Func<DlcChoice, DlcChoice> change, string description, CancellationToken cancellationToken)
+    /// <param name="restore">
+    /// Puts back the one thing this change altered. Undo can be used out of order, so what was said since about the
+    /// same item must stay.
+    /// </param>
+    private async Task<Change> ChangeAsync(IReadOnlyCollection<string> dlcIds, Func<DlcChoice, DlcChoice> change, Func<DlcChoice, DlcChoice, DlcChoice> restore,
+        string description, CancellationToken cancellationToken)
     {
-        var current = library.Current.DlcChoices;
-        DlcChoice[] before = [.. dlcIds.Select(id => current.GetValueOrDefault(id) ?? new DlcChoice(id, null, null))];
+        DlcChoice[] before = [.. dlcIds.Select(Choice)];
         await ApplyAsync([.. before.Select(change)], cancellationToken).ConfigureAwait(false);
-        return new Change(description, token => ApplyAsync(before, token));
+        return new Change(description, token => ApplyAsync([.. before.Select(was => restore(Choice(was.Id), was))], token));
     }
+
+    private DlcChoice Choice(string dlcId) => library.Current.DlcChoices.GetValueOrDefault(dlcId) ?? new DlcChoice(dlcId, null, null);
 
     private async Task ApplyAsync(IReadOnlyCollection<DlcChoice> choices, CancellationToken cancellationToken)
     {

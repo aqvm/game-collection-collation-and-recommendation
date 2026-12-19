@@ -52,6 +52,8 @@ public sealed partial class SqliteLibraryStore
         {
             await connection.ExecuteAsync("DELETE FROM evidence WHERE source = $source;", new { source }, transaction, cancellationToken).ConfigureAwait(false);
             await connection.ExecuteAsync("DELETE FROM research_attempt WHERE source = $source;", new { source }, transaction, cancellationToken).ConfigureAwait(false);
+            if (source == EvidenceSource.Igdb)
+                await connection.ExecuteAsync("UPDATE dlc SET expansion = 0;", transaction: transaction, cancellationToken: cancellationToken).ConfigureAwait(false);
         }, cancellationToken);
 
     public Task SetTraitOverrideAsync(GameId game, Trait trait, double? value, DateTimeOffset changedAt, CancellationToken cancellationToken)

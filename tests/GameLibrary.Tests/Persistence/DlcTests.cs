@@ -67,12 +67,18 @@ public sealed class DlcTests : IDisposable
     {
         public bool Fails { get; set; }
 
-        public ValueTask<bool> IsReadyAsync(CancellationToken cancellationToken) => ValueTask.FromResult(true);
+        public bool Connected { get; set; } = true;
 
-        public Task<IReadOnlySet<string>> FindExpansionsAsync(IReadOnlyCollection<string> dlcIds, CancellationToken cancellationToken)
-            => Fails
-                ? Task.FromException<IReadOnlySet<string>>(new HttpRequestException("down"))
-                : Task.FromResult<IReadOnlySet<string>>(expansions.ToHashSet());
+        /// <summary>Runs while an answer is on its way, as the person disconnecting would.</summary>
+        public Func<Task>? Meanwhile { get; set; }
+
+        public ValueTask<bool> IsReadyAsync(CancellationToken cancellationToken) => ValueTask.FromResult(Connected);
+
+        public async Task<IReadOnlySet<string>> FindExpansionsAsync(IReadOnlyCollection<string> dlcIds, CancellationToken cancellationToken)
+        {
+            if (Meanwhile is { } meanwhile) await meanwhile();
+            return Fails ? throw new HttpRequestException("down") : expansions.ToHashSet();
+        }
     }
 
     private static readonly DlcRefreshOptions NoWaits = new() { PauseBetweenGames = TimeSpan.Zero, BusyWait = TimeSpan.Zero };
@@ -131,6 +137,54 @@ public sealed class DlcTests : IDisposable
         var lines = library.Entry("Harbour").Dlc!.Lines;
         Assert.Equal((DlcKind.Gameplay, "IGDB lists it as an expansion"), (lines.Single(line => line.Item.Id == "11").Kind, lines.Single(line => line.Item.Id == "11").Reason));
         Assert.Equal(DlcKind.Unsure, lines.Single(line => line.Item.Id == "12").Kind);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Disconnecting_IGDB_forgets_its_expansions_even_from_a_check_under_way(bool duringACheck)
+    {
+        await using var library = await TestLibrary.CreateAsync();
+        await library.ObserveSteamAsync(new ObservedCopy("10", "Harbour", 60, null));
+        var second = new Second("11");
+        var dlc = new DlcService(new Listed(Story("11", "Winter")), library.Store, library.State, library.Clock, second);
+        async Task DisconnectAsync()
+        {
+            second.Connected = false;
+            await library.Store.DeleteResearchAsync(EvidenceSource.Igdb, default);
+            await library.State.RefreshAsync();
+        }
+
+        await dlc.CheckAsync("10");
+        if (duringACheck)
+            second.Meanwhile = DisconnectAsync;
+        else
+            await DisconnectAsync();
+        await dlc.CheckAsync("10");
+
+        Assert.False(Assert.Single(library.Entry("Harbour").Dlc!.Lines).Item.IsListedExpansion);
+    }
+
+    [Fact]
+    public async Task Undoing_an_earlier_answer_keeps_what_was_said_since()
+    {
+        await using var library = await TestLibrary.CreateAsync();
+        await library.ObserveSteamAsync(new ObservedCopy("10", "Harbour", 60, null));
+        var dlc = new DlcService(new Listed(Story("11", "Winter")), library.Store, library.State, library.Clock);
+        await dlc.CheckAsync("10");
+
+        var refused = await dlc.SetOwnedAsync(["11"], false, "Refused");
+        var judged = await dlc.SetKindAsync("11", DlcKind.Cosmetic, "Judged");
+        await refused.Undo!(default);
+
+        var line = Assert.Single(library.Entry("Harbour").Dlc!.Lines);
+        Assert.Equal((null, DlcKind.Cosmetic), (line.Owned, line.Kind));
+
+        await dlc.SetOwnedAsync(["11"], true, "Ticked");
+        await judged.Undo!(default);
+
+        line = Assert.Single(library.Entry("Harbour").Dlc!.Lines);
+        Assert.Equal((true, DlcKind.Unsure), (line.Owned, line.Kind));
     }
 
     [Fact]
