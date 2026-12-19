@@ -30,10 +30,15 @@ internal static class ButtonSounds
         if (name == "ShowRemoved") return "Show removed";
         if (name == "KeepFirst") return "Keep first";
         if (name == "KeepSecond") return "Keep second";
+        if (name is "CheckDlc" or "ShowCosmetic" or "CheckAllDlc" or "StopDlc") return "Take a look";
+        if (name == "DlcKind") return "Correct";
+        if (name == "OwnAllDlc") return "Accept";
+        if (name == "RefuseRestDlc") return "Remove";
         if (ActionScore.Find(name) >= 0) return name;
         if (name.StartsWith("Tag", StringComparison.Ordinal))
             foreach (var lean in Leans)
                 if (name.EndsWith(lean, StringComparison.Ordinal)) return lean;
+        if (button.DataContext is StateFilterViewModel { Label: "Missing DLC" }) return "Take a look";
         if (button.DataContext is StateFilterViewModel filter) return "Filter " + filter.Label;
         var label = button.Content switch
         {

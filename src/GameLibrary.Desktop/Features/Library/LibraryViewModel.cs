@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GameLibrary.Application.Activity;
+using GameLibrary.Application.Dlc;
 using GameLibrary.Application.Library;
 using GameLibrary.Application.Research;
 using GameLibrary.Desktop.Shell;
@@ -75,6 +76,8 @@ internal sealed partial class LibraryViewModel : ObservableObject
     {
         _workspace = workspace;
         StateFilters = [new StateFilterViewModel(null, "All", FilterBy) { IsSelected = true }, .. Presentation.States.Select(state => new StateFilterViewModel(state, Presentation.Name(state), FilterBy))];
+        MissingDlcFilter = new StateFilterViewModel(null, "Missing DLC", ToggleMissingDlc);
+        Chips = [.. StateFilters, MissingDlcFilter];
         Sort = SortOption.All[0];
         workspace.ViewChanged += _ => Refresh();
         workspace.Services.Activity.Changed += OnActivityChanged;
@@ -106,8 +109,40 @@ internal sealed partial class LibraryViewModel : ObservableObject
 
     private bool CanResearch() => !IsResearching;
 
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CheckAllDlcCommand))]
+    public partial bool IsCheckingDlc { get; private set; }
+
+    [ObservableProperty]
+    public partial string? DlcStatus { get; private set; }
+
+    [ObservableProperty]
+    public partial double? DlcProgress { get; private set; }
+
+    [RelayCommand(CanExecute = nameof(CanCheckDlc))]
+    private async Task CheckAllDlc()
+    {
+        var status = await _workspace.Services.Dlc.RefreshAllAsync();
+        if (status.State == ActivityState.Failed && status.Detail is { } failure)
+            _workspace.Notifications.Show(failure, ToastKind.Error);
+    }
+
+    private bool CanCheckDlc() => !IsCheckingDlc;
+
+    [RelayCommand]
+    private Task StopDlc() => _workspace.Services.Activity.StopAsync(DlcService.Kind);
+
     private void OnActivityChanged(ActivityStatus status)
     {
+        if (status.Kind == DlcService.Kind)
+        {
+            IsCheckingDlc = status.IsRunning;
+            DlcProgress = status.Fraction * 100;
+            DlcStatus = status.IsRunning
+                ? status.Total is > 0 ? $"Checking DLC, {status.Completed:N0} of {status.Total:N0}…" : "Finding games to check…"
+                : status.Detail;
+        }
+
         if (status.Kind != ResearchService.Kind) return;
         IsResearching = status.IsRunning;
         ResearchProgress = status.Fraction * 100;
@@ -131,6 +166,17 @@ internal sealed partial class LibraryViewModel : ObservableObject
     }
 
     public IReadOnlyList<StateFilterViewModel> StateFilters { get; }
+
+    /// <summary>Narrows whatever status is chosen to the games missing DLC that changes the play.</summary>
+    public StateFilterViewModel MissingDlcFilter { get; }
+
+    public IReadOnlyList<StateFilterViewModel> Chips { get; }
+
+    private void ToggleMissingDlc(StateFilterViewModel filter)
+    {
+        filter.IsSelected = !filter.IsSelected;
+        Refresh();
+    }
 
     /// <summary>The library by status, shown in the pane while nothing is selected.</summary>
     public IReadOnlyList<StateFilterViewModel> StateBreakdown => [.. StateFilters.Skip(1)];
@@ -286,6 +332,8 @@ internal sealed partial class LibraryViewModel : ObservableObject
             Scope = scope;
         if (StateFilter is not null)
             FilterBy(StateFilters[0]);
+        if (MissingDlcFilter.IsSelected)
+            ToggleMissingDlc(MissingDlcFilter);
         if (Search.Length > 0)
             Search = string.Empty;
         _selected.Clear();
@@ -299,7 +347,7 @@ internal sealed partial class LibraryViewModel : ObservableObject
     {
         var view = _workspace.View;
         var now = _workspace.Now;
-        var query = new LibraryQuery(Scope, StateFilter, Search, Sort.Sort, _shuffle);
+        var query = new LibraryQuery(Scope, StateFilter, Search, Sort.Sort, _shuffle, MissingDlcFilter.IsSelected);
         GameId? focused = _focus >= 0 && _focus < Items.Count ? Items[_focus].Id : null;
 
         var live = new HashSet<GameId>();
@@ -323,6 +371,7 @@ internal sealed partial class LibraryViewModel : ObservableObject
         StateFilters[0].Count = inScope.Count;
         foreach (var chip in StateFilters.Skip(1))
             chip.Count = inScope.Count(entry => entry.Game.State == chip.State);
+        MissingDlcFilter.Count = inScope.Count(entry => entry.HasMissingDlc);
         PurgatoryCount = view.Purgatory.Count();
         Readiness = DescribeReadiness(view);
 

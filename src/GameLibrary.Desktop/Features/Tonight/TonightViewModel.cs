@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -141,6 +142,13 @@ internal sealed partial class TonightViewModel : ObservableObject
     public bool IsEmpty => Stage == TonightStage.Mood && !HasCandidates;
 
     /// <summary>The answer in a sentence or two.</summary>
+    /// <summary>What the game on the page is missing that changes how it plays, or empty.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDlcNote))]
+    public partial string DlcNote { get; private set; } = string.Empty;
+
+    public bool HasDlcNote => DlcNote.Length > 0;
+
     [ObservableProperty]
     public partial string Explanation { get; private set; } = string.Empty;
 
@@ -232,6 +240,7 @@ internal sealed partial class TonightViewModel : ObservableObject
         _shownFrom = view;
 
         Explanation = Explain(shown);
+        DlcNote = entry.HasMissingDlc ? DescribeMissing(entry.Dlc!) : string.Empty;
         Reasons = [.. shown.Contributions.Where(line => Math.Abs(line.Points) >= 0.5).Select(line => new ScoreLine(line.Reason, Presentation.Points(Math.Round(line.Points)), line.Points >= 0))];
         var latest = view.Recommendations.FirstOrDefault(answer => answer.GameId == game);
         IsAccepted = latest is { Decision: RecommendationDecision.Accepted } && _workspace.Now - latest.DecidedAt < RecommendationPolicy.RejectionPause;
@@ -275,6 +284,14 @@ internal sealed partial class TonightViewModel : ObservableObject
             _ when text.StartsWith("not sure", StringComparison.Ordinal) => $"the app is {text}",
             _ => $"it is {text}",
         };
+    }
+
+    private static string DescribeMissing(DlcReport report)
+    {
+        var price = (report.MissingCents / 100m).ToString("C", CultureInfo.GetCultureInfo("en-US"));
+        return report.MissingGameplay == 1
+            ? $"You are missing 1 piece of DLC that adds to the play: {price} at full price."
+            : $"You are missing {report.MissingGameplay} pieces of DLC that add to the play: {price} at full price.";
     }
 
     private static string WhyNothing(RecommendationResult result)

@@ -8,9 +8,13 @@ When the user requests a Steam sync, the app sends the user’s SteamID and pers
 
 The app does not display a saved key, write it to logs, include it in exports/diagnostics, or share it with third parties. Steam data is stored only on the user’s local device, in the country or region where that device is located.
 
+## DLC
+
+The app asks Steam’s public store which DLC a game has and what each costs: in the background after each launch, one game at a time, again after 30 days, and when the user presses **Check for DLC** or **Check all for DLC**. It sends the game’s app ID and no key or SteamID. **Stop checking** ends a round. If the user has connected IGDB, the app also sends IGDB the DLC’s app IDs, with the user’s own Twitch credentials, to learn which are expansions. It also reads, on this computer only, Steam’s list of the DLC files installed for that game. What the user ticks as owned stays in the local database.
+
 ## User choices
 
-The **Disconnect Steam** control can remove the saved key and, independently, delete Steam observations, copies, and games. Removing either does not send a deletion request to Steam.
+The **Disconnect Steam** control can remove the saved key and, independently, delete Steam observations, copies, games, and everything about DLC. Removing either does not send a deletion request to Steam.
 
 ## Source-data notice
 

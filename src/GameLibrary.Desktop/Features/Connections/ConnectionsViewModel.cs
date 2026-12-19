@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GameLibrary.Application.Dlc;
 using GameLibrary.Application.Activity;
 using GameLibrary.Application.Import;
 using GameLibrary.Application.Ports;
@@ -197,7 +198,12 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         var choice = await _workspace.Dialogs.ShowAsync(new DisconnectDialogViewModel());
         if (choice is null)
             return;
-        await _workspace.TryAsync(() => Task.Run(() => _workspace.Services.Steam.DisconnectAsync(choice.RemoveKey, choice.RemoveData)), "Steam is disconnected.");
+        await _workspace.TryAsync(() => Task.Run(async () =>
+        {
+            // A DLC round under way would put back what is about to be removed.
+            await _workspace.Services.Activity.StopAsync(DlcService.Kind);
+            await _workspace.Services.Steam.DisconnectAsync(choice.RemoveKey, choice.RemoveData);
+        }), "Steam is disconnected.");
         await LoadAsync();
     }
 

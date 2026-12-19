@@ -161,8 +161,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             return;
         // Covers first, since they are seen at once; then research, which is slow and polite by design.
         var covers = services.Options.FetchArtworkInBackground ? services.Artwork.FetchMissingAsync() : Task.CompletedTask;
-        if (services.Options.ResearchInBackground)
-            _ = covers.ContinueWith(_ => services.Research.RunAsync(), TaskScheduler.Default);
+        // DLC last: it asks Steam's store about one game at a time and can take the longest.
+        var research = services.Options.ResearchInBackground
+            ? covers.ContinueWith(_ => services.Research.RunAsync(), TaskScheduler.Default).Unwrap()
+            : covers;
+        if (services.Options.DlcInBackground)
+            _ = research.ContinueWith(_ => services.Dlc.RefreshAllAsync(), TaskScheduler.Default);
     }
 
     [RelayCommand]

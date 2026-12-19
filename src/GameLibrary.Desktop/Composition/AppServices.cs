@@ -5,12 +5,14 @@ using GameLibrary.Application.Research;
 using GameLibrary.Integrations.Igdb;
 using GameLibrary.Integrations.Wikidata;
 using GameLibrary.Application.Curation;
+using GameLibrary.Application.Dlc;
 using GameLibrary.Application.Identity;
 using GameLibrary.Application.Import;
 using GameLibrary.Application.Library;
 using GameLibrary.Application.Ports;
 using GameLibrary.Application.Steam;
 using GameLibrary.Application.Tags;
+using GameLibrary.Domain;
 using GameLibrary.Infrastructure;
 using GameLibrary.Infrastructure.Artwork;
 using GameLibrary.Infrastructure.Logging;
@@ -38,10 +40,20 @@ internal sealed record AppOptions
     /// <summary>Whether games are researched in the background once the window is interactive.</summary>
     public bool ResearchInBackground { get; init; } = true;
 
+    /// <summary>Whether DLC is checked in the background, after research.</summary>
+    public bool DlcInBackground { get; init; } = true;
+
+    /// <summary>How politely DLC is refreshed; null for the normal pace.</summary>
+    public DlcRefreshOptions? DlcRefresh { get; init; }
+
     /// <summary>Replaces the research sources, for example with fakes in UI tests.</summary>
     public IReadOnlyList<IMetadataSource>? ResearchSources { get; init; }
 
     public ResearchOptions? Research { get; init; }
+
+    /// <summary>Replaces Steam's store and local files as the source of DLC, for tests.</summary>
+    public IDlcSource? Dlc { get; init; }
+    public IDlcExpansions? DlcExpansions { get; init; }
 
     /// <summary>Stands in for Twitch when checking IGDB credentials; tests use it to stay off the network.</summary>
     public Func<IgdbCredentials, CancellationToken, Task>? VerifyIgdb { get; init; }
@@ -79,7 +91,10 @@ internal sealed class AppServices : IAsyncDisposable
         Vault = profile.CreateVault();
         Steam = new SteamService(options.Steam ?? new SteamWebApiFactory(_http, Time), Vault, Store, Store, Curation, Library, Activity, Time);
         Artwork = new ArtworkService(new ArtworkCache(profile.ArtworkDirectory, _http), [new SteamArtworkSource()], Store, Library, Activity, Time);
+        // A sandbox never goes online and never reads the real Steam folder.
         var igdb = new IgdbMetadata(_http, Vault, Time);
+        Dlc = new DlcService(options.Dlc ?? (profile.IsSandbox ? new OfflineDlc() : new SteamStoreDlc(_http, SteamStoreDlc.FindSteam)), Store, Library, Time,
+            options.DlcExpansions ?? (profile.IsSandbox ? null : igdb), Activity, options.DlcRefresh);
         Research = new ResearchService(
             options.ResearchSources ?? [new SteamStoreMetadata(_http, Time), igdb, new WikidataMetadata(_http, Time)],
             Store, Library, Activity, Time, options.Research);
@@ -117,6 +132,8 @@ internal sealed class AppServices : IAsyncDisposable
     public ISecretVault Vault { get; }
 
     public SteamService Steam { get; }
+
+    public DlcService Dlc { get; }
 
     public ArtworkService Artwork { get; }
 
@@ -165,4 +182,10 @@ internal sealed class AppServices : IAsyncDisposable
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         return ValueTask.CompletedTask;
     }
+}
+
+internal sealed class OfflineDlc : IDlcSource
+{
+    public Task<IReadOnlyList<DlcItem>> FetchAsync(string appId, CancellationToken cancellationToken)
+        => throw new InvalidOperationException("A sandbox never goes online, so DLC cannot be checked here.");
 }

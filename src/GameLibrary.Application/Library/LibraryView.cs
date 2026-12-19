@@ -21,6 +21,15 @@ public sealed record LibraryEntry(
     IReadOnlyList<GameEvidence> Evidence,
     IReadOnlyList<ResearchAttempt> Research)
 {
+    /// <summary>The DLC of the game's most played Steam copy, once it has been checked.</summary>
+    public DlcReport? Dlc { get; init; }
+
+    /// <summary>Whether DLC that changes the play is known to be missing from this game.</summary>
+    public bool HasMissingDlc => !Game.IsExcluded && Dlc is { MissingGameplay: > 0 };
+
+    /// <summary>The store's ID for the copy whose DLC can be checked, or null when there is none.</summary>
+    public string? DlcAppId => Copies.FirstOrDefault(copy => copy.Platform == Domain.Platforms.Steam && uint.TryParse(copy.Key.ProductId, out _))?.Key.ProductId;
+
     /// <summary>The game's place on one scale, its correction applied.</summary>
     public TraitAssessment Trait(Trait trait) => Traits.First(assessment => assessment.Trait == trait);
 
@@ -91,6 +100,9 @@ public sealed class LibraryView
 
     public DateTimeOffset ComputedAt { get; }
 
+    /// <summary>What the person has said about DLC, by its ID.</summary>
+    public IReadOnlyDictionary<string, DlcChoice> DlcChoices { get; private init; } = new Dictionary<string, DlcChoice>();
+
     /// <summary>What this person's play says about their taste, from which novelty is judged.</summary>
     public TasteProfile Taste { get; }
 
@@ -140,6 +152,9 @@ public sealed class LibraryView
                 .Select(assessment => overrides.TryGetValue((game.Id, assessment.Trait), out var value) ? assessment with { Override = value } : assessment),
         ];
 
+        var listings = snapshot.Dlc.ToDictionary(listing => listing.AppId, StringComparer.Ordinal);
+        var choices = snapshot.DlcChoices.ToDictionary(choice => choice.Id, StringComparer.Ordinal);
+
         var entries = snapshot.Games
             .OrderBy(game => game.Title, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(game => game.Id.Value)
@@ -164,6 +179,9 @@ public sealed class LibraryView
                     [.. evidenceByGame[game.Id].OrderBy(item => item.Source)],
                     [.. attemptsByGame[game.Id]]);
             })
+            .Select(entry => entry.DlcAppId is { } appId && listings.TryGetValue(appId, out var listing)
+                ? entry with { Dlc = DlcPolicy.Report(listing, choices, now) }
+                : entry)
             .ToArray();
 
         var traits = entries.ToDictionary(entry => entry.Id, entry => entry.Traits);
@@ -187,6 +205,6 @@ public sealed class LibraryView
             snapshot.Games.Where(game => !game.IsExcluded),
             (first, second) => keptSeparate.Any(decision => decision.Concerns(first, second)));
 
-        return new LibraryView(entries, backlog, identityCandidates, candidates, answers, feedback, [.. snapshot.Decisions.OrderByDescending(decision => decision.DecidedAt)], taste, meanings, now);
+        return new LibraryView(entries, backlog, identityCandidates, candidates, answers, feedback, [.. snapshot.Decisions.OrderByDescending(decision => decision.DecidedAt)], taste, meanings, now) { DlcChoices = choices };
     }
 }

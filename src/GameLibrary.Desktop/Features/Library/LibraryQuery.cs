@@ -27,7 +27,7 @@ internal sealed record SortOption(LibrarySort Sort, string Label)
 
 /// <summary>What the library grid shows: a pure function of the view and the person's filters.</summary>
 /// <param name="Shuffle">Which shuffled order. The same number keeps every game in its place while the library changes around it.</param>
-internal sealed record LibraryQuery(LibraryScope Scope, LifecycleState? State, string Search, LibrarySort Sort, int Shuffle = 0)
+internal sealed record LibraryQuery(LibraryScope Scope, LifecycleState? State, string Search, LibrarySort Sort, int Shuffle = 0, bool MissingDlcOnly = false)
 {
     public static readonly LibraryQuery Default = new(LibraryScope.Library, null, string.Empty, LibrarySort.Title);
 
@@ -41,6 +41,7 @@ internal sealed record LibraryQuery(LibraryScope Scope, LifecycleState? State, s
         var words = Search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var matches = InScope(view).Where(entry =>
             (State is null || entry.Game.State == State) &&
+            (!MissingDlcOnly || entry.HasMissingDlc) &&
             words.All(word => Compare.IndexOf(entry.Title, word, Loose) >= 0));
 
         return Sort switch

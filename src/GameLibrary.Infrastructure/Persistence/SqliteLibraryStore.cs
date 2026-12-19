@@ -9,7 +9,7 @@ namespace GameLibrary.Infrastructure.Persistence;
 /// one consistent read of the whole library and the row mappings every part shares.
 /// </summary>
 public sealed partial class SqliteLibraryStore(Database database, TimeProvider time)
-    : ILibraryStore, ICurationStore, IIdentityStore, IOwnershipStore, IArtworkStore, IConnectionStore, ISettingsStore, IResearchStore, IRecommendationStore, ITagMeaningStore
+    : ILibraryStore, ICurationStore, IIdentityStore, IOwnershipStore, IArtworkStore, IConnectionStore, ISettingsStore, IResearchStore, IRecommendationStore, ITagMeaningStore, IDlcStore
 {
     private const string GameColumns = "g.id, g.title, g.state, g.state_source, g.state_changed_at, g.excluded, g.added_at";
 
@@ -30,7 +30,12 @@ public sealed partial class SqliteLibraryStore(Database database, TimeProvider t
             var (evidence, overrides, attempts) = await LoadResearchAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
             var (recommendations, never) = await LoadRecommendationsAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
             var meanings = await LoadTagMeaningsAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
-            return new LibrarySnapshot(games, copies, backlog, relationships, decisions, artwork.ToDictionary(item => item.Game, item => item.Art), evidence, overrides, attempts, recommendations, never, meanings);
+            var (dlc, dlcChoices) = await LoadDlcAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+            return new LibrarySnapshot(games, copies, backlog, relationships, decisions, artwork.ToDictionary(item => item.Game, item => item.Art), evidence, overrides, attempts, recommendations, never, meanings)
+            {
+                Dlc = dlc,
+                DlcChoices = dlcChoices,
+            };
         }, cancellationToken);
 
     private static Game ReadGame(Row row) => new(

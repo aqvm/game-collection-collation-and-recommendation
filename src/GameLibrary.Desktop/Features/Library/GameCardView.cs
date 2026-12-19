@@ -117,6 +117,11 @@ internal sealed class GameCardView : Border
         var suggestion = Badge(Icons.Sparkle, "A status suggestion is waiting", HorizontalAlignment.Right)
             .VisibleWhen((GameCardViewModel card) => card.HasSuggestion);
 
+        var missing = Badge(Icons.Plus, "Gameplay DLC you don't have", HorizontalAlignment.Left)
+            .Named("MissingDlcBadge")
+            .Also(badge => badge.VerticalAlignment = VerticalAlignment.Bottom)
+            .VisibleWhen((GameCardViewModel card) => card.HasMissingDlc);
+
         var title = Ui.Text<GameCardViewModel>(card => card.Title, "strong", "trim").Also(text => text.FontSize = TypeScale.Body);
         var facts = Ui.Columns("Auto,*",
             Parts.State((GameCardViewModel card) => card.State, card => card.StateName),
@@ -141,7 +146,7 @@ internal sealed class GameCardView : Border
             Children =
             {
                 Ui.Table("*", "Auto,Auto",
-                    new AspectBox { Child = new Panel { Children = { Cover, pinned, suggestion, stamp, Check } } }.Cell(row: 0),
+                    new AspectBox { Child = new Panel { Children = { Cover, pinned, suggestion, missing, stamp, Check } } }.Cell(row: 0),
                     Ui.Column(4, title, facts).Also(stack => stack.Margin = new Thickness(Space.M, 10, Space.M, Space.M)).Cell(row: 1)),
                 _face.Also(face => face.CornerRadius = Radius.Large),
                 Tilt.Light,

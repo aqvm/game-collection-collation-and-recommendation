@@ -47,3 +47,23 @@ public interface IArtworkCache
 
     void Clear();
 }
+
+/// <summary>A second opinion on which DLC are expansions, for those the store's own words do not settle.</summary>
+public interface IDlcExpansions
+{
+    ValueTask<bool> IsReadyAsync(CancellationToken cancellationToken);
+
+    /// <summary>Which of these Steam DLC IDs are listed as expansions.</summary>
+    Task<IReadOnlySet<string>> FindExpansionsAsync(IReadOnlyCollection<string> dlcIds, CancellationToken cancellationToken);
+}
+
+/// <summary>Raised when the store has no page for a game, so there is nothing to list and nothing wrong to retry.</summary>
+public sealed class DlcUnlistedException(string message = "Steam's store has no page for this game, so its DLC cannot be listed.")
+    : InvalidOperationException(message);
+
+/// <summary>Where a game's DLC is looked up.</summary>
+public interface IDlcSource
+{
+    /// <summary>Every piece of DLC the platform lists for a game, marked where this computer proves it is owned.</summary>
+    Task<IReadOnlyList<DlcItem>> FetchAsync(string appId, CancellationToken cancellationToken);
+}

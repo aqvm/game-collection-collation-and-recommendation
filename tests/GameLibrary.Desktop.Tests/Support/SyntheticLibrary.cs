@@ -224,3 +224,14 @@ internal sealed class FrozenClock(DateTimeOffset now) : TimeProvider
 
     public override DateTimeOffset GetUtcNow() => Now;
 }
+
+/// <summary>Two story packs and a soundtrack for every game asked about.</summary>
+internal sealed class SyntheticDlc : Application.Ports.IDlcSource
+{
+    public Task<IReadOnlyList<Domain.DlcItem>> FetchAsync(string appId, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Domain.DlcItem>>(
+    [
+        new($"{appId}-1", "The Drowned Coast Story Pack", "", false, 999, new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero), false),
+        new($"{appId}-2", "Embers Story Pack", "", false, 1499, new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero), false),
+        new($"{appId}-3", "Original Soundtrack", "", true, 499, new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero), false),
+    ]);
+}

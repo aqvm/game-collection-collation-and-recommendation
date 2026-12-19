@@ -14,7 +14,7 @@ namespace GameLibrary.Integrations.Igdb;
 /// second and eight open at once; this source sends one at a time, at most about three a second, and each batch
 /// of games costs three requests: the Steam lookup, the games, and their times to beat.
 /// </summary>
-public sealed class IgdbMetadata(HttpClient client, ISecretVault vault, TimeProvider time) : IMetadataSource
+public sealed class IgdbMetadata(HttpClient client, ISecretVault vault, TimeProvider time) : IMetadataSource, IDlcExpansions
 {
     private static readonly Uri TokenEndpoint = new("https://id.twitch.tv/oauth2/token");
     private static readonly Uri Api = new("https://api.igdb.com/v4/");
@@ -81,6 +81,30 @@ public sealed class IgdbMetadata(HttpClient client, ISecretVault vault, TimeProv
         return evidence;
     }
 
+    /// <summary>
+    /// Which of these Steam DLC IGDB calls an expansion or a standalone expansion. A hundred at a time, so that
+    /// identifiers shared with other services cannot crowd Steam's out of an answer.
+    /// </summary>
+    public async Task<IReadOnlySet<string>> FindExpansionsAsync(IReadOnlyCollection<string> dlcIds, CancellationToken cancellationToken)
+    {
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        var credentials = await IgdbCredentials.LoadAsync(vault, cancellationToken).ConfigureAwait(false);
+        if (credentials is null)
+            return found;
+        foreach (var batch in dlcIds.Where(id => uint.TryParse(id, out _)).Distinct().Chunk(100))
+        {
+            var links = ParseExternalGames(await QueryAsync(credentials, "external_games", ExternalGamesQuery(batch), cancellationToken).ConfigureAwait(false))
+                .Where(link => batch.Contains(link.SteamAppId))
+                .ToList();
+            if (links.Count == 0)
+                continue;
+            var expansions = ParseExpansions(await QueryAsync(credentials, "games", GameTypesQuery(links.Select(link => link.IgdbId).Distinct()), cancellationToken).ConfigureAwait(false));
+            found.UnionWith(links.Where(link => expansions.Contains(link.IgdbId)).Select(link => link.SteamAppId));
+        }
+
+        return found;
+    }
+
     // ---- Queries. Every value placed in a query is a digit-only identifier, checked before it gets here. ----
 
     public static string ExternalGamesQuery(IEnumerable<string> steamAppIds)
@@ -88,6 +112,9 @@ public sealed class IgdbMetadata(HttpClient client, ISecretVault vault, TimeProv
 
     public static string GamesQuery(IEnumerable<long> ids)
         => $"fields url,genres.name,themes.name,player_perspectives.name,game_modes.name,keywords.name; where id = ({string.Join(',', ids)}); limit 500;";
+
+    public static string GameTypesQuery(IEnumerable<long> ids)
+        => $"fields game_type; where id = ({string.Join(',', ids)}); limit 500;";
 
     public static string TimesToBeatQuery(IEnumerable<long> ids)
         => $"fields game_id,hastily,normally,completely,count; where game_id = ({string.Join(',', ids)}); limit 500;";
@@ -137,6 +164,17 @@ public sealed class IgdbMetadata(HttpClient client, ISecretVault vault, TimeProv
             games.Add((id, url, [.. tags.Values]));
         }
         return games;
+    }
+
+    /// <summary>The games IGDB types as an expansion (2) or a standalone expansion (4).</summary>
+    public static IReadOnlySet<long> ParseExpansions(string payload)
+    {
+        using var document = JsonDocument.Parse(payload);
+        return document.RootElement.EnumerateArray()
+            .Where(item => Number(item, "game_type") is 2 or 4)
+            .Select(item => Number(item, "id"))
+            .OfType<long>()
+            .ToHashSet();
     }
 
     /// <summary>Times are given in seconds. The main story time is "normally"; "hastily" stands in when it is missing.</summary>

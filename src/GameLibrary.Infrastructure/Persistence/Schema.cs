@@ -3,7 +3,7 @@ namespace GameLibrary.Infrastructure.Persistence;
 /// <summary>The current database schema. The version is kept in SQLite's <c>user_version</c>.</summary>
 internal static class Schema
 {
-    public const int Version = 11;
+    public const int Version = 13;
 
     public const string Create = """
         CREATE TABLE game (
@@ -148,9 +148,40 @@ internal static class Schema
             value       REAL NULL,
             changed_at  TEXT NOT NULL
         );
-        """ + Recommendations + TagMeanings;
+        """ + Recommendations + TagMeanings + Dlc + DlcExpansions;
 
     /// <summary>What tags mean to the person. A row with no pull says the tag means nothing on that scale; no row means the default.</summary>
+    private const string Dlc = """
+
+        CREATE TABLE dlc_check (
+            app_id      TEXT PRIMARY KEY,
+            checked_at  TEXT NOT NULL
+        );
+
+        CREATE TABLE dlc (
+            app_id       TEXT NOT NULL REFERENCES dlc_check (app_id) ON DELETE CASCADE,
+            dlc_id       TEXT NOT NULL,
+            name         TEXT NOT NULL,
+            blurb        TEXT NOT NULL,
+            soundtrack   INTEGER NOT NULL,
+            price_cents  INTEGER NULL,
+            released_at  TEXT NULL,
+            free         INTEGER NOT NULL,
+            installed    INTEGER NOT NULL,
+            PRIMARY KEY (app_id, dlc_id)
+        );
+
+        CREATE TABLE dlc_choice (
+            dlc_id  TEXT PRIMARY KEY,
+            owned   INTEGER NULL,
+            kind    TEXT NULL
+        );
+        """;
+
+    private const string DlcExpansions = """
+        ALTER TABLE dlc ADD COLUMN expansion INTEGER NOT NULL DEFAULT 0;
+        """;
+
     private const string TagMeanings = """
 
         CREATE TABLE tag_meaning (
@@ -231,6 +262,8 @@ internal static class Schema
         """),
         (10, Recommendations),
         (11, TagMeanings),
+        (12, Dlc),
+        (13, DlcExpansions),
     ];
 
     /// <summary>The first version of the current format; older databases take the legacy path.</summary>

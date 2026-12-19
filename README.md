@@ -2,7 +2,7 @@
 
 A local-first desktop app that gathers every game you own into one trustworthy library and recommends **one game to play tonight, with an explanation**. Everything lives on your computer: a SQLite file for the library, and Windows Credential Manager for the Steam key.
 
-What works today (Sprint 5 in progress):
+What works today (Sprint 6 in progress):
 
 - **Tonight:** set your mood with any of six sliders, or none, and reveal one game to play, with the reasons. Turn it down to reveal another, or correct how the app thinks a game plays.
 - **Library:** browse, search, filter or shuffle every game in a responsive cover grid, with the mouse or the arrow keys. Select several at once with Ctrl or Shift for bulk changes. Open a game's details to see its copies, playtime, achievements and status, and why one copy is preferred.
@@ -11,6 +11,7 @@ What works today (Sprint 5 in progress):
 - **Connections:** import your full Steam library with your own Web API key. Add games from any other platform by hand, or import them in bulk from JSON with a preview before anything is written.
 - **Calm by design:** startup never contacts Steam. Background work shows what it is doing and can be cancelled. Every change can be undone (Ctrl+Z). Motion follows your Windows setting or your own choice.
 - **How it plays:** background research from Steam, Wikidata and, with your own credentials, IGDB places each game on six scales. You can see the sources and correct any of them.
+- **DLC:** check a game to see which DLC it has, tick what you own, and see about what the missing gameplay DLC would cost at full price. Games missing some are flagged on their covers, can be filtered to, and are mentioned on Tonight.
 - **Tags:** see what each tag means on those scales and change it for every game at once, with a preview of which games would move.
 
 Library insights, more platforms and an installer belong to later sprints (see [Sprints](docs/Sprints.md)).

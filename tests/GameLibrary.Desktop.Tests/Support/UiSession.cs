@@ -54,7 +54,10 @@ internal sealed class UiSession : IAsyncDisposable
             Network = network,
             FetchArtworkInBackground = false,
             ResearchInBackground = false,
+            DlcInBackground = false,
+            DlcRefresh = new Application.Dlc.DlcRefreshOptions { PauseBetweenGames = TimeSpan.Zero, BusyWait = TimeSpan.Zero },
             ResearchSources = [new SyntheticResearch()],
+            Dlc = new SyntheticDlc(),
             VerifyIgdb = (credentials, _) => credentials.ClientSecret == "wrong" ? throw new Application.Research.IgdbCredentialsRejectedException() : Task.CompletedTask,
         });
 

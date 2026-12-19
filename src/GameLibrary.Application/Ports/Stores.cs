@@ -17,6 +17,10 @@ public sealed record LibrarySnapshot(
     IReadOnlySet<GameId> NeverRecommend,
     IReadOnlyList<TagMeaning> TagMeanings)
 {
+    public IReadOnlyList<DlcListing> Dlc { get; init; } = [];
+
+    public IReadOnlyList<DlcChoice> DlcChoices { get; init; } = [];
+
     public static LibrarySnapshot Empty { get; } = new([], [], [], [], [], new Dictionary<GameId, CoverArt>(), [], [], [], [], new HashSet<GameId>(), []);
 }
 
@@ -152,4 +156,13 @@ public interface ISecretVault
 public interface IStructuredLogger
 {
     void Write(string eventName, IReadOnlyDictionary<string, object?> fields);
+}
+
+/// <summary>DLC as the store listed it, and what the person has said about it, kept apart so a fresh check never undoes them.</summary>
+public interface IDlcStore
+{
+    Task SaveDlcAsync(DlcListing listing, CancellationToken cancellationToken);
+
+    /// <summary>Sets what the person has said about each item. A choice that says nothing is forgotten.</summary>
+    Task SetDlcChoicesAsync(IReadOnlyCollection<DlcChoice> choices, CancellationToken cancellationToken);
 }

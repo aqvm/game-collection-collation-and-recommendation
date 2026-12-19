@@ -101,6 +101,7 @@ internal sealed partial class GameDetailViewModel
 
         Scales = [.. entry.Traits.Select(assessment => new ScaleViewModel(workspace, Id, assessment, entry.Evidence.Count > 0))];
         Sources = ScaleViewModel.Sources(entry.Evidence, now);
+        Dlc = new DlcViewModel(workspace, entry);
         ResearchStatus = DescribeResearch(entry, now);
 
         Related = [.. entry.Relationships.Select(related => new RelatedGameViewModel(
@@ -162,6 +163,8 @@ internal sealed partial class GameDetailViewModel
     public IReadOnlyList<EvidenceSourceViewModel> Sources { get; }
 
     public bool HasSources => Sources.Count > 0;
+
+    public DlcViewModel Dlc { get; }
 
     public string ResearchStatus { get; }
 
