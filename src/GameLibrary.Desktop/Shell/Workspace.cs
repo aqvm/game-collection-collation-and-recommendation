@@ -121,6 +121,20 @@ internal sealed class Workspace
         await TryRunAsync(action);
     }
 
+    /// <summary>Raised as the person asks for two games to be merged, source first, before anything is saved.</summary>
+    public event Action<GameId, GameId>? Merging;
+
+    /// <summary>Raised when a merge announced by <see cref="Merging"/> could not be saved.</summary>
+    public event Action<GameId, GameId>? MergeFailed;
+
+    /// <summary>Merges one game into another. The effect answers the press, not the save, which takes a while in a large library.</summary>
+    public async Task MergeAsync(GameId source, GameId target)
+    {
+        Merging?.Invoke(source, target);
+        if (!await TryRunAsync(token => Services.Identity.MergeAsync(source, target, token)))
+            MergeFailed?.Invoke(source, target);
+    }
+
     /// <summary>Runs work that has no undo, reporting failure as a notification.</summary>
     public async Task<bool> TryAsync(Func<Task> action, string? success = null)
     {

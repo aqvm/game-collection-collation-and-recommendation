@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GameLibrary.Application.Library;
@@ -13,12 +14,12 @@ internal sealed record CandidateSide(GameId Id, string Title, string Platforms, 
 internal sealed partial class CandidateViewModel
 {
     private readonly Workspace _workspace;
-    private readonly Action _deciding;
+    private readonly Func<CandidateViewModel, GameId?, Func<Task>, Task> _decide;
 
-    public CandidateViewModel(Workspace workspace, IdentityCandidate candidate, Action? deciding = null)
+    public CandidateViewModel(Workspace workspace, IdentityCandidate candidate, Func<CandidateViewModel, GameId?, Func<Task>, Task>? decide = null)
     {
         _workspace = workspace;
-        _deciding = deciding ?? (() => { });
+        _decide = decide ?? ((_, _, save) => save());
         First = Side(workspace, workspace.View[candidate.First]);
         Second = Side(workspace, workspace.View[candidate.Second]);
         Confidence = candidate.Match.Confidence;
@@ -41,6 +42,13 @@ internal sealed partial class CandidateViewModel
 
     public string Reason { get; }
 
+    /// <summary>Whether this would show exactly what another card shows, so the card can stay as it is.</summary>
+    public bool Matches(CandidateViewModel other)
+        => Drawn(First) == Drawn(other.First) && Drawn(Second) == Drawn(other.Second) && Confidence == other.Confidence && Reason == other.Reason;
+
+    // A cover's colour is worked out the first time it is drawn and then recorded, so the card already shows it.
+    private static CandidateSide Drawn(CandidateSide side) => side with { Accent = null };
+
     /// <summary>With identical titles there is nothing to choose between: one merge serves.</summary>
     public bool SameTitle => string.Equals(First.Title, Second.Title, StringComparison.OrdinalIgnoreCase);
 
@@ -60,19 +68,13 @@ internal sealed partial class CandidateViewModel
 
     /// <summary>Merges the second game into the first, which keeps its title.</summary>
     [RelayCommand]
-    private Task MergeIntoFirst() => Decide(token => _workspace.Services.Identity.MergeAsync(Second.Id, First.Id, token));
-
-    private Task Decide(Func<CancellationToken, Task<GameLibrary.Application.Curation.Change>> decision)
-    {
-        _deciding();
-        return _workspace.RunAsync(decision);
-    }
+    private Task MergeIntoFirst() => _decide(this, Second.Id, () => _workspace.MergeAsync(Second.Id, First.Id));
 
     [RelayCommand]
-    private Task MergeIntoSecond() => Decide(token => _workspace.Services.Identity.MergeAsync(First.Id, Second.Id, token));
+    private Task MergeIntoSecond() => _decide(this, First.Id, () => _workspace.MergeAsync(First.Id, Second.Id));
 
     [RelayCommand]
-    private Task KeepSeparate() => Decide(token => _workspace.Services.Identity.KeepSeparateAsync(First.Id, Second.Id, token));
+    private Task KeepSeparate() => _decide(this, null, () => _workspace.RunAsync(token => _workspace.Services.Identity.KeepSeparateAsync(First.Id, Second.Id, token)));
 
     /// <summary>Different games that belong together, such as an original and its remaster.</summary>
     [RelayCommand]
@@ -96,13 +98,15 @@ internal sealed partial class CandidateViewModel
         if (picked?.Relationship is not { } relationship)
             return;
         var (from, to) = relationship.CurrentIsFrom ? (First.Id, Second.Id) : (Second.Id, First.Id);
-        await Decide(token => _workspace.Services.Curation.RelateAsync(from, to, relationship.Kind, token));
+        await _decide(this, null, () => _workspace.RunAsync(token => _workspace.Services.Curation.RelateAsync(from, to, relationship.Kind, token)));
     }
 }
 
 /// <summary>A past identity decision, which can be undone.</summary>
 internal sealed partial class DecisionViewModel(Workspace workspace, IdentityDecision decision, string description)
 {
+    private IdentityDecision Record { get; } = decision;
+
     public string Description { get; } = description;
 
     public string Kind { get; } = decision.Kind switch
@@ -114,14 +118,17 @@ internal sealed partial class DecisionViewModel(Workspace workspace, IdentityDec
 
     public string When { get; } = Presentation.Ago(decision.DecidedAt, workspace.Now);
 
-    public bool IsReverted => decision.IsReverted;
+    public bool IsReverted => Record.IsReverted;
 
-    public bool CanUndo => !decision.IsReverted;
+    public bool CanUndo => !Record.IsReverted;
 
-    public string Status => decision.RevertedAt is { } reverted ? $"Undone {Presentation.Ago(reverted, workspace.Now)}" : string.Empty;
+    public string Status => Record.RevertedAt is { } reverted ? $"Undone {Presentation.Ago(reverted, workspace.Now)}" : string.Empty;
 
     [RelayCommand]
-    private async Task Undo() => await workspace.TryAsync(() => Task.Run(() => workspace.Services.Identity.RevertAsync(decision.Id)), "Decision undone.");
+    private async Task Undo() => await workspace.TryAsync(() => Task.Run(() => workspace.Services.Identity.RevertAsync(Record.Id)), "Decision undone.");
+
+    /// <summary>Whether this would show exactly what another row shows, so the row can stay as it is.</summary>
+    public bool Matches(DecisionViewModel other) => Record == other.Record && Description == other.Description && When == other.When;
 }
 
 /// <summary>
@@ -131,7 +138,11 @@ internal sealed partial class DecisionViewModel(Workspace workspace, IdentityDec
 internal sealed partial class DuplicatesViewModel : ObservableObject
 {
     private readonly Workspace _workspace;
+
+    // Pairs whose decision is still being saved, with the game a merge is folding away. Their cards are already gone.
+    private readonly List<(GameId First, GameId Second, GameId? Gone)> _saving = [];
     private bool _deciding;
+    private int _waiting;
 
     public DuplicatesViewModel(Workspace workspace)
     {
@@ -140,13 +151,10 @@ internal sealed partial class DuplicatesViewModel : ObservableObject
         Refresh();
     }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty))]
-    public partial IReadOnlyList<CandidateViewModel> Candidates { get; private set; } = [];
+    // Changed in place: rebuilding every card stalls the interface just as a decision's effect is playing.
+    public ObservableCollection<CandidateViewModel> Candidates { get; } = [];
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasHistory))]
-    public partial IReadOnlyList<DecisionViewModel> History { get; private set; } = [];
+    public ObservableCollection<DecisionViewModel> History { get; } = [];
 
     [ObservableProperty]
     public partial string Summary { get; private set; } = string.Empty;
@@ -155,30 +163,79 @@ internal sealed partial class DuplicatesViewModel : ObservableObject
 
     public bool HasHistory => History.Count > 0;
 
+    private async Task DecideAsync(CandidateViewModel candidate, GameId? gone, Func<Task> save)
+    {
+        var pair = (candidate.First.Id, candidate.Second.Id, gone);
+        _deciding = true;
+        _saving.Add(pair);
+        ShowCandidates();
+        try
+        {
+            await save();
+        }
+        finally
+        {
+            // A decision that could not be saved brings its card back.
+            _saving.Remove(pair);
+            ShowCandidates();
+        }
+    }
+
+    private void ShowCandidates()
+    {
+        var view = _workspace.View;
+        Sync(Candidates, [.. view.IdentityCandidates
+            .Where(candidate => !_saving.Any(saving => (saving.First, saving.Second) == (candidate.First, candidate.Second)
+                || saving.Gone == candidate.First || saving.Gone == candidate.Second))
+            .OrderByDescending(candidate => candidate.Match.Confidence)
+            .ThenBy(candidate => view[candidate.First].Title, StringComparer.CurrentCultureIgnoreCase)
+            .Select(candidate => new CandidateViewModel(_workspace, candidate, DecideAsync))],
+            (old, now) => old.Matches(now));
+        Summary = Candidates.Count == 0
+            ? "No possible duplicates"
+            : $"{Presentation.Count(Candidates.Count, "possible duplicate")} to review";
+        OnPropertyChanged(nameof(IsEmpty));
+    }
+
     private void Refresh()
     {
         var view = _workspace.View;
-        var had = Candidates.Count;
-        Candidates = [.. view.IdentityCandidates
-            .OrderByDescending(candidate => candidate.Match.Confidence)
-            .ThenBy(candidate => view[candidate.First].Title, StringComparer.CurrentCultureIgnoreCase)
-            .Select(candidate => new CandidateViewModel(_workspace, candidate, () => _deciding = true))];
-        if (_deciding && had != Candidates.Count)
+        var had = _waiting;
+        _waiting = view.IdentityCandidates.Count;
+        ShowCandidates();
+        if (_deciding && had != _waiting)
         {
             _deciding = false;
             // The person just decided the last one: the queue is clear. It waits for a merge's own moment to finish.
-            if (had > 0 && Candidates.Count == 0)
+            if (had > 0 && _waiting == 0)
                 Avalonia.Threading.DispatcherTimer.RunOnce(
                     () => _workspace.Mark(new Moment(MomentKind.AllClear, "All clear: no duplicates left", Design.Palette.Positive)),
                     TimeSpan.FromSeconds(!Design.Motion.IsEnabled ? 0.2 : Design.Motion.Deranged ? 2.2 : 1.2));
         }
-        History = [.. view.Decisions
+
+        Sync(History, [.. view.Decisions
             .OrderByDescending(decision => decision.DecidedAt)
             .Take(50)
-            .Select(decision => new DecisionViewModel(_workspace, decision, Describe(view, decision)))];
-        Summary = Candidates.Count == 0
-            ? "No possible duplicates"
-            : $"{Presentation.Count(Candidates.Count, "possible duplicate")} to review";
+            .Select(decision => new DecisionViewModel(_workspace, decision, Describe(view, decision)))],
+            (old, now) => old.Matches(now));
+        OnPropertyChanged(nameof(HasHistory));
+    }
+
+    /// <summary>Makes a list read as wanted while leaving alone every item that already does.</summary>
+    private static void Sync<T>(ObservableCollection<T> shown, List<T> wanted, Func<T, T, bool> same)
+    {
+        for (var index = shown.Count - 1; index >= 0; index--)
+            if (!wanted.Any(item => same(shown[index], item)))
+                shown.RemoveAt(index);
+        for (var index = 0; index < wanted.Count; index++)
+        {
+            var found = index;
+            while (found < shown.Count && !same(shown[found], wanted[index])) found++;
+            if (found == shown.Count) shown.Insert(index, wanted[index]);
+            else if (found != index) shown.Move(found, index);
+        }
+
+        while (shown.Count > wanted.Count) shown.RemoveAt(shown.Count - 1);
     }
 
     private static string Describe(LibraryView view, IdentityDecision decision)
