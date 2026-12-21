@@ -1,7 +1,7 @@
 namespace GameLibrary.Infrastructure.Launchers;
 
 /// <summary>A game a launcher's own files say belongs to the person.</summary>
-public sealed record LauncherGame(string Platform, string ProductId, string Title, int? PlaytimeMinutes = null);
+public sealed record LauncherGame(string Platform, string ProductId, string Title, int? PlaytimeMinutes = null, Uri? Cover = null);
 
 /// <summary>
 /// What one file said: its games and how old it is, or why it could not be read. A file that is simply not

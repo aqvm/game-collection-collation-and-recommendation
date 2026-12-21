@@ -81,10 +81,10 @@ public sealed class RetuneTests : IDisposable
         // Hurried along, the moment may already be over and cleared when its figures are read.
         var shown = layer.Shown!;
         session.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-        session.Window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        // Checked at once: skipping completes on the press, and a later frame on a busy machine may have cleared it.
         Assert.Equal(layer.Movers, layer.Landed);
         Assert.Equal(shown.Games, layer.Counted);
+        session.Window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
     }
 
     [AvaloniaFact]

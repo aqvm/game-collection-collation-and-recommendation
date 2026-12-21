@@ -32,7 +32,17 @@ public sealed class SteamKeyRejectedException : Exception
 /// <summary>Knows where a platform publishes cover art for its products.</summary>
 public interface IArtworkSource
 {
+    /// <summary>Reads whatever <see cref="Locate"/> will need, given the copies that are still without a cover.</summary>
+    Task PrepareAsync(IReadOnlyList<PlatformCopy> missing, CancellationToken cancellationToken) => Task.CompletedTask;
+
     Uri? Locate(PlatformCopy copy);
+}
+
+/// <summary>Looks up a cover by title, for games no platform publishes one for.</summary>
+public interface IArtworkSearch
+{
+    /// <summary>Where covers are, for those of the games that could be matched.</summary>
+    Task<IReadOnlyDictionary<GameId, Uri>> FindAsync(IReadOnlyList<(GameId Game, string Title)> games, CancellationToken cancellationToken);
 }
 
 /// <summary>A bounded local cache of downloaded images, keyed by a hash of their source.</summary>

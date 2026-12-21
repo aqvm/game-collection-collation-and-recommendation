@@ -63,6 +63,10 @@ Reading a person's own files on their own computer is not addressed by the terms
 
 The reader, run on this computer, counted 512 Epic and 164 GOG games. 189 of Galaxy's 191 Epic games matched the launcher's by ID. Only new games are added: unticked ones are offered again next time, and playtime of games already imported is not refreshed. Galaxy's hand-added entries are not read.
 
+## Cover art (added 2026-12-21)
+
+Both launchers name artwork: Epic in `keyImages` (`DieselGameBox`), Galaxy in its `originalImages` piece. Only HTTPS addresses at the stores' own hosts are used. On a copy of the development computer's library this covered 602 of 611 games that had none.
+
 ## Not verified
 
 - Whether the Epic catalog cache matches the library shown in the launcher.

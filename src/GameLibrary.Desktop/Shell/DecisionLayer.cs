@@ -17,6 +17,7 @@ internal sealed class DecisionLayer : Panel
 {
     private readonly Timeline _timeline;
     private readonly Dictionary<GameId, (CoverPicture Picture, Rect Origin)> _banished = [];
+    private readonly HashSet<(GameId Source, GameId Target)> _answered = [];
     internal Cue? Playing { get; private set; }
 
     public DecisionLayer()
@@ -26,18 +27,37 @@ internal sealed class DecisionLayer : Panel
         _timeline = new Timeline(this);
     }
 
+    /// <summary>Plays a merge as it is asked for, so it is not played again when the saved library arrives.</summary>
+    public void Anticipate(LibraryView view, GameId source, GameId target)
+    {
+        if (view.Find(source) is not { } from || view.Find(target) is not { } into) return;
+        _answered.Add((source, target));
+        Orbit(from, into, split: false);
+    }
+
+    public void Forget(GameId source, GameId target) => _answered.Remove((source, target));
+
     public void Compare(LibraryView before, LibraryView after)
     {
         var previous = before.Decisions.ToDictionary(d => d.Id);
+        var alreadyShown = false;
         foreach (var decision in after.Decisions)
         {
             if (decision.Kind != IdentityDecisionKind.Merge ||
                 previous.TryGetValue(decision.Id, out var old) && old.IsReverted == decision.IsReverted) continue;
+            if (!decision.IsReverted && _answered.Remove((decision.Source, decision.Target)))
+            {
+                alreadyShown = true;
+                continue;
+            }
+
             var sides = decision.IsReverted ? after : before;
             if (sides.Find(decision.Source) is { } source && sides.Find(decision.Target) is { } target)
                 Orbit(source, target, decision.IsReverted);
             return;
         }
+
+        if (alreadyShown) return;
 
         var crossings = after.Entries.Where(entry => before.Find(entry.Id) is { } oldEntry &&
             oldEntry.Game.IsExcluded != entry.Game.IsExcluded).ToArray();

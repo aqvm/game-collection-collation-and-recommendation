@@ -14,7 +14,7 @@ namespace GameLibrary.Integrations.Igdb;
 /// second and eight open at once; this source sends one at a time, at most about three a second, and each batch
 /// of games costs three requests: the Steam lookup, the games, and their times to beat.
 /// </summary>
-public sealed class IgdbMetadata(HttpClient client, ISecretVault vault, TimeProvider time) : IMetadataSource, IDlcExpansions
+public sealed class IgdbMetadata(HttpClient client, ISecretVault vault, TimeProvider time) : IMetadataSource, IDlcExpansions, IArtworkSearch
 {
     private static readonly Uri TokenEndpoint = new("https://id.twitch.tv/oauth2/token");
     private static readonly Uri Api = new("https://api.igdb.com/v4/");
@@ -105,7 +105,68 @@ public sealed class IgdbMetadata(HttpClient client, ISecretVault vault, TimeProv
         return found;
     }
 
-    // ---- Queries. Every value placed in a query is a digit-only identifier, checked before it gets here. ----
+    private const int TitlesPerQuery = 10;
+
+    public async Task<IReadOnlyDictionary<GameId, Uri>> FindAsync(IReadOnlyList<(GameId Game, string Title)> games, CancellationToken cancellationToken)
+    {
+        var found = new Dictionary<GameId, Uri>();
+        var credentials = await IgdbCredentials.LoadAsync(vault, cancellationToken).ConfigureAwait(false);
+        if (credentials is null)
+            return found;
+        foreach (var batch in games.Where(game => Searchable(game.Title).Length > 0).Chunk(TitlesPerQuery))
+        {
+            var covers = ParseCovers(await QueryAsync(credentials, "games", CoversQuery(batch.Select(game => Searchable(game.Title))), cancellationToken).ConfigureAwait(false));
+            foreach (var (game, title) in batch)
+                if (covers.TryGetValue(Plain(title), out var cover))
+                    found[game] = cover;
+        }
+
+        return found;
+    }
+
+    /// <summary>The title as it can safely be quoted in a query: nothing that could end the quotation.</summary>
+    private static string Searchable(string title)
+        => new string([.. title.Where(c => c is not ('"' or '\\' or '™' or '®' or '©') && !char.IsControl(c))]).Trim();
+
+    private static string Plain(string title) => new([.. title.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant)]);
+
+    // ---- Queries. Identifiers are digit-only and titles lose their quoting characters before they get here. ----
+
+    public static string CoversQuery(IEnumerable<string> titles)
+        => $"fields name,total_rating_count,artworks.image_id,screenshots.image_id,cover.image_id; where {string.Join(" | ", titles.Select(title => $"name ~ \"{Searchable(title)}\""))}; limit 500;";
+
+    /// <summary>
+    /// One picture per title: from the best-known game of that name, preferring art made wide, then a screenshot,
+    /// then the upright cover.
+    /// </summary>
+    public static IReadOnlyDictionary<string, Uri> ParseCovers(string payload)
+    {
+        using var document = JsonDocument.Parse(payload);
+        var best = new Dictionary<string, (long Ratings, Uri Cover)>(StringComparer.Ordinal);
+        foreach (var item in document.RootElement.EnumerateArray())
+        {
+            if (!item.TryGetProperty("name", out var name) || name.GetString() is not { } title)
+                continue;
+            if ((ImageId(item, "artworks") ?? ImageId(item, "screenshots") ?? ImageId(item, "cover")) is not { } image)
+                continue;
+            var ratings = Number(item, "total_rating_count") ?? 0;
+            var key = Plain(title);
+            if (!best.TryGetValue(key, out var known) || ratings > known.Ratings)
+                best[key] = (ratings, new Uri($"https://images.igdb.com/igdb/image/upload/t_screenshot_big/{image}.jpg"));
+        }
+
+        return best.ToDictionary(pair => pair.Key, pair => pair.Value.Cover, StringComparer.Ordinal);
+    }
+
+    private static string? ImageId(JsonElement item, string field)
+    {
+        if (!item.TryGetProperty(field, out var value))
+            return null;
+        var images = value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().ToArray() : [value];
+        return images
+            .Select(image => image.ValueKind == JsonValueKind.Object && image.TryGetProperty("image_id", out var id) ? id.GetString() : null)
+            .FirstOrDefault(id => id is { Length: > 0 } && id.All(char.IsAsciiLetterOrDigit));
+    }
 
     public static string ExternalGamesQuery(IEnumerable<string> steamAppIds)
         => $"fields game,uid,external_game_source,category; where uid = ({string.Join(',', steamAppIds.Select(id => $"\"{id}\""))}); limit 500;";

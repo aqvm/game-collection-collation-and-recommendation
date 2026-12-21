@@ -110,6 +110,8 @@ internal sealed partial class LauncherImportViewModel(Workspace workspace) : Obs
         Clear();
         workspace.Notifications.Show($"{Presentation.Count(added, "game")} imported.", ToastKind.Success);
         if (added > 0)
+            workspace.FetchCovers();
+        if (added > 0)
             workspace.Mark(new Moment(MomentKind.Arrival, added == 1 ? "{0} new game" : "{0} new games", Palette.Accent, added));
     }
 

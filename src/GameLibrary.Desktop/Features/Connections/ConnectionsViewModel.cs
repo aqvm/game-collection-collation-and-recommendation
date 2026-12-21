@@ -375,6 +375,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
             ManualState = States[0];
             if (_workspace.View.Entries.FirstOrDefault(game => game.Title == added && game.Copies.Any(copy => copy.IsManual)) is { } created)
                 LastAdded = created.Id;
+            _workspace.FetchCovers();
             _workspace.Mark(new Moment(MomentKind.Arrival, $"“{added}” added", Palette.Accent));
         }
     }
@@ -449,6 +450,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         if (await _workspace.TryAsync(async () => result = await Task.Run(() => _workspace.Services.Import.CommitAsync(preview))))
         {
             _workspace.Notifications.Show($"Imported {result!.Created:N0} new and {result.Updated:N0} updated.", ToastKind.Success);
+            _workspace.FetchCovers();
             if (result.Created > 0)
                 _workspace.Mark(new Moment(MomentKind.Arrival, result.Created == 1 ? "{0} game imported" : "{0} games imported", Palette.Accent, result.Created));
             ImportText = string.Empty;

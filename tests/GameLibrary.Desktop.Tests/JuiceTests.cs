@@ -584,8 +584,17 @@ public sealed class JuiceTests : IDisposable
         await session.SettleAsync(() => layer.Playing == Cue.Paper);
         await session.GoAsync(Destination.Duplicates);
         var pair = session.Shell.Duplicates!.Candidates[0];
-        await pair.MergeIntoFirstCommand.ExecuteAsync(null);
-        await session.SettleAsync(() => layer.Playing == Cue.Fuse);
+        var other = session.Shell.Duplicates.Candidates[1];
+        var merging = pair.MergeIntoFirstCommand.ExecuteAsync(null);
+        // The press is answered at once, before the merge is saved.
+        Assert.Equal(Cue.Fuse, layer.Playing);
+        Assert.Same(other, Assert.Single(session.Shell.Duplicates.Candidates));
+        var actor = layer.Children[0];
+        await merging;
+        await session.SettleAsync(() => session.Workspace.View.Find(pair.Second.Id) is null);
+        // The saved library neither starts the effect over nor rebuilds the cards that did not change.
+        Assert.Same(actor, layer.Children[0]);
+        Assert.Same(other, Assert.Single(session.Shell.Duplicates.Candidates));
         await session.CaptureAsync("juice-merge");
         await session.Workspace.UndoLatestAsync();
         await session.SettleAsync(() => layer.Playing == Cue.Split);

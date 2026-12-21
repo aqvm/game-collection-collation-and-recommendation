@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using GameLibrary.Domain;
 using GameLibrary.Desktop.Controls;
 using GameLibrary.Desktop.Design;
 using GameLibrary.Desktop.Features.Charts;
@@ -121,11 +122,15 @@ internal sealed class MainWindow : Window
             _shell.Workspace.Reached += Reach;
             _shell.Workspace.Marked += Mark;
             _shell.Workspace.Changing += _decisions.Compare;
+            _shell.Workspace.Merging += Anticipate;
+            _shell.Workspace.MergeFailed += _decisions.Forget;
             _shell.Workspace.Undone += Rewind;
             _shell.Workspace.NothingToUndo += NothingToUndo;
             Closed += (_, _) =>
             {
                 _shell.Workspace.Changing -= _decisions.Compare;
+                _shell.Workspace.Merging -= Anticipate;
+                _shell.Workspace.MergeFailed -= _decisions.Forget;
                 _shell.Workspace.Finished -= Celebrate;
                 _shell.Workspace.Reached -= Reach;
                 _shell.Workspace.Marked -= Mark;
@@ -143,6 +148,8 @@ internal sealed class MainWindow : Window
         };
         Start();
     }
+
+    private void Anticipate(GameId source, GameId target) => _decisions.Anticipate(_shell.Workspace!.View, source, target);
 
     private void Announce(ToastViewModel toast) => _announcer.Say(toast.Message, urgent: toast.Kind == ToastKind.Error);
 
