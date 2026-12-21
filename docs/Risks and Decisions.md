@@ -76,12 +76,18 @@
 - **Reason:** No server, no cost, and nothing leaves the computer without the person doing it. Velopack builds from the repository with no separately installed tools.
 - **Consequences:** Windows warns about an unknown publisher until releases are signed. Updating means running a newer Setup.
 
+### ADR-009 — Epic and GOG by local import
+
+- **Decision:** No account connection for either store. Read named files and columns of the launchers, only when asked, and add only games the person has seen and the library lacks.
+- **Reason:** No official library API was found, and borrowing a launcher's client ID or session breaks the connection policy.
+- **Consequences:** The formats are undocumented and can change. The list is only as fresh as the launcher left it and may include games the person does not own.
+
 ## Open decisions
 
 - [x] ~~Confirm Uno after the first real screen and architecture checks.~~ Replaced by Avalonia (ADR-006).
 - [x] Select SQLite library, migration mechanism, and OS vault abstraction: Microsoft.Data.Sqlite, numbered in-code migrations with a backup before upgrade, `ISecretVault` over Windows Credential Manager.
 - [ ] Complete Steam authentication/data capability decision.
-- [ ] Complete Epic and GOG feasibility reports.
+- [x] Complete Epic and GOG feasibility reports ([result](research/sprint-9-epic-gog-feasibility.md)).
 - [ ] Select metadata sources after license/coverage evaluation.
 - [x] Define exact manual-import JSON schema and compatibility policy ([Manual Import](Manual%20Import.md), schema version 1).
 - [x] Define recommendation slider scales and calibration examples ([scoring v1](Recommendations%20and%20Research.md#slider-semantics-and-scoring-v1)).

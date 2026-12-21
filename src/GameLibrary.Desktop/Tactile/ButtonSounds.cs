@@ -31,7 +31,9 @@ internal static class ButtonSounds
         if (name == "KeepFirst") return "Keep first";
         if (name == "KeepSecond") return "Keep second";
         if (name is "CheckDlc" or "ShowCosmetic" or "CheckAllDlc" or "StopDlc" or "AnotherInsight" or "GoTonight" or "ChartTable"
-            or "BackUp" or "Diagnostics" or "CheckForUpdate" or "CrashReports" or "WelcomeConnect" or "WelcomeRestore") return "Take a look";
+            or "BackUp" or "Diagnostics" or "CheckForUpdate" or "CrashReports" or "WelcomeConnect" or "WelcomeRestore" or "LookForGames") return "Take a look";
+        if (name is "PickShown" or "LauncherPick" or "LauncherImport") return "Accept";
+        if (name == "UnpickShown") return "Remove";
         if (name == "Erase") return "Remove";
         if (name == "DlcKind") return "Correct";
         if (name == "OwnAllDlc") return "Accept";

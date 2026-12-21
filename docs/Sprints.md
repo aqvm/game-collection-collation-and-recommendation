@@ -354,12 +354,14 @@ Smoothness on a real screen has not been measured: headless drawing is done in s
 
 **Outcome:** Add Epic ownership responsibly if the feasibility gate permits it; otherwise ship the best honest fallback.
 
-- [ ] **First, one short investigation of both Epic and GOG:** feasibility, terms, threat model and capability matrix. Its result decides whether each sprint goes ahead, and which comes first.
-- [ ] Choose the Epic fixture strategy.
-- [ ] Implement supported connection/local import/manual fallback according to the decision.
-- [ ] Reconcile Epic copies with existing identities and preferred-copy policy.
-- [ ] Add Epic-specific ownership nature, playtime/achievement limitations, health, and errors.
-- [ ] Detect and display wishlist flags only where responsibly available.
+**Progress (2026-12-20), not yet tried by the person:** the [investigation](research/sprint-9-epic-gog-feasibility.md) found no official way to connect either account, so one opt-in, read-only, previewed import on Connections covers Sprints 9 and 10. It adds Epic and GOG games that the library does not have yet, from the launchers' own files.
+
+- [x] **First, one short investigation of both Epic and GOG:** feasibility, terms, threat model and capability matrix. Its result decides whether each sprint goes ahead, and which comes first.
+- [x] Choose the Epic fixture strategy. (Invented games in the shapes seen on a real computer.)
+- [x] Implement supported connection/local import/manual fallback according to the decision.
+- [ ] Reconcile Epic copies with existing identities and preferred-copy policy. (The existing Duplicates suggestions apply; not tried on a real library.)
+- [ ] Add Epic-specific ownership nature, playtime/achievement limitations, health, and errors. (Unreadable files are reported and each list shows its date. Every game arrives as owned; playtime only from Galaxy; no achievements.)
+- [ ] Detect and display wishlist flags only where responsibly available. (None found.)
 - [ ] Exercise duplicates, purgatory, backlog, statistics, and recommendations across platforms.
 
 **Demo:** A Steam/Epic duplicate becomes one related library identity with two copies and a deterministic preferred copy—or the UI clearly explains the supported Epic fallback and missing capabilities.
@@ -368,10 +370,12 @@ Smoothness on a real screen has not been measured: headless drawing is done in s
 
 **Outcome:** Add GOG under the same evidence and degradation standards.
 
-- [ ] Confirm the GOG findings from Sprint 9's investigation and choose the fixture strategy.
-- [ ] Implement the supported connection/local import/manual fallback.
+**Progress (2026-12-20):** delivered with Sprint 9's import, from GOG Galaxy's database.
+
+- [x] Confirm the GOG findings from Sprint 9's investigation and choose the fixture strategy.
+- [x] Implement the supported connection/local import/manual fallback.
 - [ ] Reconcile GOG copies and product-separated editions.
-- [ ] Add GOG-specific limitations and connection health.
+- [ ] Add GOG-specific limitations and connection health. (Unreadable database reported; reading while Galaxy runs is untried.)
 - [ ] Validate three-platform statistics, duplicate policy, and wishlist flags.
 
 **Demo:** A three-platform library remains responsive, explainable, and correct across refresh, disconnect, exclusion, and identity correction.

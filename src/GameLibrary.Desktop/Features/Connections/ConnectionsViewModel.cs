@@ -50,6 +50,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     public ConnectionsViewModel(Workspace workspace)
     {
         _workspace = workspace;
+        Launchers = new LauncherImportViewModel(workspace);
         workspace.Services.Activity.Changed += OnActivity;
         ManualState = States[0];
         ManualOwnership = Ownerships[0];
@@ -92,6 +93,8 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string? SetupError { get; private set; }
+
+    public LauncherImportViewModel Launchers { get; }
 
     public bool IsSteamConnected => Steam?.IsConnected == true;
 

@@ -15,13 +15,13 @@ public sealed class SupportTests
     public async Task A_first_run_names_the_launchers_found_and_connects_nothing()
     {
         await using var session = await UiSession.OpenAsync(seed: false, useDefaults: true, startPage: Destination.Home,
-            configure: options => options with { FindLaunchers = () => [new("Steam", true), new("Epic Games", false)] });
+            configure: options => options with { FindLaunchers = () => [new("Steam"), new("Epic Games")] });
         await session.Shell.Home!.Pending;
         await session.SettleAsync();
 
         var found = session.Find<TextBlock>("FoundLaunchers").Text!;
         Assert.Contains("Steam, Epic Games", found);
-        Assert.Contains("Connecting Epic Games is not supported yet", found);
+        Assert.Contains("import Epic and GOG games", found);
         Assert.Null(await session.Services.Store.GetSteamAsync(default));
         await session.CaptureAsync("30-welcome");
     }

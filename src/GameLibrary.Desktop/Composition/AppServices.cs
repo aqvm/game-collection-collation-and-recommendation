@@ -19,6 +19,7 @@ using GameLibrary.Infrastructure;
 using GameLibrary.Infrastructure.Artwork;
 using GameLibrary.Infrastructure.Backup;
 using GameLibrary.Infrastructure.Diagnostics;
+using GameLibrary.Infrastructure.Launchers;
 using GameLibrary.Infrastructure.Updates;
 using GameLibrary.Infrastructure.Logging;
 using GameLibrary.Infrastructure.Persistence;
@@ -56,6 +57,9 @@ internal sealed record AppOptions
 
     /// <summary>Where crash reports go; null writes them into the profile.</summary>
     public CrashReports? Crashes { get; init; }
+
+    /// <summary>Replaces reading the Epic and GOG launchers' files, for tests.</summary>
+    public Func<Task<IReadOnlyList<LauncherSource>>>? ReadLaunchers { get; init; }
 
     /// <summary>The page the app opens on.</summary>
     internal Destination StartPage { get; init; } = Destination.Home;
@@ -137,6 +141,12 @@ internal sealed class AppServices : IAsyncDisposable
 
     public IReadOnlyList<Launcher> FindLaunchers()
         => Options.FindLaunchers?.Invoke() ?? (Profile.IsSandbox ? [] : Launchers.Find());
+
+    /// <summary>A sandbox never reads the real launchers.</summary>
+    public Task<IReadOnlyList<LauncherSource>> ReadLaunchersAsync()
+        => Options.ReadLaunchers?.Invoke() ?? (Profile.IsSandbox
+            ? Task.FromResult<IReadOnlyList<LauncherSource>>([])
+            : LauncherReader.ReadAsync(LauncherPaths.Current));
 
     public Task RemoveSecretsAsync() => AppLifetime.RemoveSecretsAsync(Vault);
 
