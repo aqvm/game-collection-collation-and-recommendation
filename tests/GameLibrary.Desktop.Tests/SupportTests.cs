@@ -107,7 +107,17 @@ public sealed class SupportTests
 
         Assert.Equal(1, restarts);
         Assert.Null(await vault.GetAsync(Application.Ports.SteamConnection.KeyReference, default));
-        await using var reopened = await AppServices.OpenAsync(session.Services.Profile, session.Services.Options);
+        // A real restart waits for the old app to exit. This one is still running and may be reading a file, which
+        // leaves the request for the next launch, so launch again until it has gone through.
+        var reopened = await AppServices.OpenAsync(session.Services.Profile, session.Services.Options);
+        for (var launch = 0; reopened.Pending.Outcome == PendingOutcome.Failed && launch < 50; launch++)
+        {
+            await reopened.DisposeAsync();
+            await session.SettleAsync();
+            reopened = await AppServices.OpenAsync(session.Services.Profile, session.Services.Options);
+        }
+
+        await using var open = reopened;
         Assert.Equal(PendingOutcome.Erased, reopened.Pending.Outcome);
         Assert.Empty(reopened.Library.Current.Entries);
     }
