@@ -30,7 +30,9 @@ internal static class ButtonSounds
         if (name == "ShowRemoved") return "Show removed";
         if (name == "KeepFirst") return "Keep first";
         if (name == "KeepSecond") return "Keep second";
-        if (name is "CheckDlc" or "ShowCosmetic" or "CheckAllDlc" or "StopDlc" or "AnotherInsight" or "GoTonight" or "ChartTable") return "Take a look";
+        if (name is "CheckDlc" or "ShowCosmetic" or "CheckAllDlc" or "StopDlc" or "AnotherInsight" or "GoTonight" or "ChartTable"
+            or "BackUp" or "Diagnostics" or "CheckForUpdate" or "CrashReports" or "WelcomeConnect" or "WelcomeRestore") return "Take a look";
+        if (name == "Erase") return "Remove";
         if (name == "DlcKind") return "Correct";
         if (name == "OwnAllDlc") return "Accept";
         if (name == "RefuseRestDlc") return "Remove";

@@ -18,6 +18,8 @@ public sealed record LibraryProfile(string Directory, bool IsSandbox)
 
     public string LogDirectory => Path.Combine(Directory, "logs");
 
+    public string CrashDirectory => Path.Combine(Directory, "crashes");
+
     public static LibraryProfile Personal { get; } = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameLibrary"), false);
 
     /// <summary>Uses the sandbox named by the environment, if any; otherwise the personal profile.</summary>

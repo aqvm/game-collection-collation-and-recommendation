@@ -34,14 +34,25 @@ internal sealed class HomePage : View<HomeViewModel>
         var nothing = Ui.Card(Ui.Text(null, "muted", "wrap").Named("InsightNothing").Bound(TextBlock.TextProperty, B(vm => vm.Nothing)))
             .VisibleWhen((HomeViewModel vm) => vm.HasNothing);
 
+        var welcome = Ui.Card(Ui.Column(Space.M,
+            Ui.Text("Welcome. Let's gather your games.", "heading", "wrap"),
+            Ui.Text(null, "muted", "wrap").Named("FoundLaunchers").Bound(TextBlock.TextProperty, B(vm => vm.Found)),
+            Ui.Text("Choose what to connect. Everything stays on this computer. Motion and sound are on the Settings page.", "caption", "wrap"),
+            Ui.Row(Space.S,
+                Ui.Button(Icons.Connections, "Connect Steam or add games", classes: ["primary"]).Bound(Button.CommandProperty, B(vm => vm.ConnectCommand)).Named("WelcomeConnect"),
+                Ui.Button("Restore a backup", classes: ["ghost"]).Bound(Button.CommandProperty, B(vm => vm.RestoreBackupCommand)).Named("WelcomeRestore"))))
+            .Also(card => card.Padding = new Thickness(Space.XL))
+            .VisibleWhen((HomeViewModel vm) => vm.IsWelcome);
+
         var tonight = Ui.Card(Ui.Column(Space.M,
             Ui.Text("What shall we play tonight?", "heading", "wrap"),
             Ui.Text("Set your mood and reveal one game.", "caption", "wrap"),
             Ui.Button(Icons.Moon, "Go to Tonight", classes: ["primary"]).Bound(Button.CommandProperty, B(vm => vm.GoTonightCommand))
                 .Named("GoTonight").Also(button => button.HorizontalAlignment = HorizontalAlignment.Left)))
-            .Also(card => card.Padding = new Thickness(Space.XL));
+            .Also(card => card.Padding = new Thickness(Space.XL))
+            .VisibleWhen((HomeViewModel vm) => vm.ShowsTonight);
 
-        var body = Ui.Column(Space.L, header, insight, nothing, tonight);
+        var body = Ui.Column(Space.L, header, welcome, insight, nothing, tonight);
         body.Margin = new Thickness(Space.XXL);
         body.MaxWidth = 860;
         body.HorizontalAlignment = HorizontalAlignment.Left;

@@ -2,8 +2,11 @@
 
 A local-first desktop app that gathers every game you own into one trustworthy library and recommends **one game to play tonight, with an explanation**. Everything lives on your computer: a SQLite file for the library, and Windows Credential Manager for the Steam key.
 
-What works today (Sprint 7 in progress):
+To install, see [releases](docs/Releases.md). For help, see [support](SUPPORT.md). What the app keeps and sends is in the [privacy notice](PRIVACY.md).
 
+What works today:
+
+- **Yours to keep:** back up and restore the library, delete everything, and save a diagnostic report that names no games.
 - **Charts:** genres by count and by hours, games by status and platform, and how well each game is understood, each with a table.
 - **Home:** one thing worth knowing about your collection each time you open the app, with what was counted and the games behind it.
 - **Tonight:** set your mood with any of six sliders, or none, and reveal one game to play, with the reasons. Turn it down to reveal another, or correct how the app thinks a game plays.
@@ -16,13 +19,13 @@ What works today (Sprint 7 in progress):
 - **DLC:** check a game to see which DLC it has, tick what you own, and see about what the missing gameplay DLC would cost at full price. Games missing some are flagged on their covers, can be filtered to, and are mentioned on Tonight.
 - **Tags:** see what each tag means on those scales and change it for every game at once, with a preview of which games would move.
 
-More platforms and an installer belong to later sprints (see [Sprints](docs/Sprints.md)).
+More platforms belong to later sprints (see [Sprints](docs/Sprints.md)).
 
 ## Juice
 
 Press **Ctrl+7** to open Settings. Choose **Reduced** for still cards, **Standard** for light feedback, **Unrestrained** for a bigger performance, or **Deranged** for spinning covers, rainbow trails and a deck that practically explodes. Reduce motion overrides all four levels. Follow Windows respects the system animation setting at startup.
 
-For testing, new profiles start on **Deranged** with **sound on** at 28%. Saved settings take precedence. Mute the effects or adjust their volume independently of Windows. All sounds are synthesized locally.
+New profiles start on **Standard** with **sound on** at 28%. Saved settings take precedence. Mute the effects or adjust their volume independently of Windows. All sounds are synthesized locally.
 
 Each sidebar destination has its own sound. Selecting a cover plays a short pick and a chime when it lands in the details pane. **Settings → Hover music** offers 36 short arrangements, including Beethoven’s Ode to Joy and the central theme from Holst’s Jupiter. Moving between controls plays the notes at your own tempo.
 

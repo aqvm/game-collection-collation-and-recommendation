@@ -57,11 +57,12 @@ public sealed partial class SqliteLibraryStore
                 int.TryParse(await Read("volume").ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture, out var volume)
                     ? Math.Clamp(volume, 0, 100) : AppSettings.Default.Volume,
                 Enum.TryParse<HoverTune>(await Read("hover_tune").ConfigureAwait(false), out var tune) && Enum.IsDefined(tune) ? tune : AppSettings.Default.Tune,
-                (await Read("randomize_tune").ConfigureAwait(false)) switch { "0" => false, "1" => true, _ => AppSettings.Default.RandomizeTune });
+                (await Read("randomize_tune").ConfigureAwait(false)) switch { "0" => false, "1" => true, _ => AppSettings.Default.RandomizeTune },
+                await Read("crash_reports").ConfigureAwait(false) == "1");
         }, cancellationToken);
 
     public Task SaveAsync(AppSettings settings, CancellationToken cancellationToken)
         => database.TransactAsync((connection, transaction) => connection.ExecuteAsync(
-            "INSERT INTO setting (key, value) VALUES ('motion', $value), ('juice', $juice), ('sound', $sound), ('volume', $volume), ('hover_tune', $tune), ('randomize_tune', $randomize) ON CONFLICT (key) DO UPDATE SET value = excluded.value;",
-            new { value = settings.Motion, juice = settings.Juice, sound = settings.Sound ? 1 : 0, volume = settings.Volume, tune = settings.Tune, randomize = settings.RandomizeTune ? 1 : 0 }, transaction, cancellationToken), cancellationToken);
+            "INSERT INTO setting (key, value) VALUES ('motion', $value), ('juice', $juice), ('sound', $sound), ('volume', $volume), ('hover_tune', $tune), ('randomize_tune', $randomize), ('crash_reports', $crashes) ON CONFLICT (key) DO UPDATE SET value = excluded.value;",
+            new { value = settings.Motion, juice = settings.Juice, sound = settings.Sound ? 1 : 0, volume = settings.Volume, tune = settings.Tune, randomize = settings.RandomizeTune ? 1 : 0, crashes = settings.CrashReports ? 1 : 0 }, transaction, cancellationToken), cancellationToken);
 }

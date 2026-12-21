@@ -40,13 +40,14 @@ internal sealed class UiSession : IAsyncDisposable
         ?? Path.Combine(AppContext.BaseDirectory, "screenshots");
 
     /// <summary>Opens the app. With <paramref name="seed"/>, connects the synthetic Steam account and adds a few games by hand first.</summary>
-    public static async Task<UiSession> OpenAsync(bool seed = true, bool useDefaults = false, Destination startPage = Destination.Library)
+    public static async Task<UiSession> OpenAsync(bool seed = true, bool useDefaults = false, Destination startPage = Destination.Library,
+        Func<AppOptions, AppOptions>? configure = null)
     {
         var directory = Path.Combine(Path.GetTempPath(), "game-library-ui-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         var steam = new FakeSteam();
         var network = new OfflineNetwork(SyntheticLibrary.DrawCovers());
-        var shell = new ShellViewModel(LibraryProfile.Sandbox(directory), new AppOptions
+        var options = new AppOptions
         {
             InitialSettings = useDefaults ? null : new AppSettings(MotionPreference.System, JuiceLevel.Standard, false),
             Time = new FrozenClock(SyntheticLibrary.Now),
@@ -60,7 +61,8 @@ internal sealed class UiSession : IAsyncDisposable
             ResearchSources = [new SyntheticResearch()],
             Dlc = new SyntheticDlc(),
             VerifyIgdb = (credentials, _) => credentials.ClientSecret == "wrong" ? throw new Application.Research.IgdbCredentialsRejectedException() : Task.CompletedTask,
-        });
+        };
+        var shell = new ShellViewModel(LibraryProfile.Sandbox(directory), configure?.Invoke(options) ?? options);
 
         await shell.OpenAsync();
         Assert.True(shell.IsReady, shell.StartupError);

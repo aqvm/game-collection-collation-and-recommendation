@@ -1,11 +1,11 @@
 using System.Diagnostics;
-using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GameLibrary.Application.Activity;
 using GameLibrary.Application.Artwork;
 using GameLibrary.Application.Ports;
 using GameLibrary.Desktop.Design;
+using GameLibrary.Desktop.Features.Support;
 using GameLibrary.Desktop.Shell;
 using GameLibrary.Domain;
 
@@ -43,6 +43,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
     public SettingsViewModel(Workspace workspace, AppSettings saved)
     {
         _workspace = workspace;
+        Support = new SupportViewModel(workspace, Version);
+        _crashReports = saved.CrashReports;
         _level = Motion.Level;
         _volume = Sound.Volume;
         _song = Songbook.Find(Sound.Tune);
@@ -65,6 +67,20 @@ internal sealed partial class SettingsViewModel : ObservableObject
     }
 
     public IReadOnlyList<MotionOptionViewModel> MotionOptions { get; }
+
+    public SupportViewModel Support { get; }
+
+    private bool _crashReports;
+    public bool CrashReports
+    {
+        get => _crashReports;
+        set
+        {
+            if (!SetProperty(ref _crashReports, value)) return;
+            _workspace.Services.Crashes.Enabled = value;
+            _ = SaveAsync();
+        }
+    }
 
     private HoverTune _manual;
     private bool _randomizeTune;
@@ -144,7 +160,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     private Task SaveAsync()
     {
         // Volume and Juice changes must not turn this session's random draw into a permanent pick.
-        var next = new AppSettings(Motion.Preference, Level, SoundEnabled, (int)Volume, _manual, RandomizeTune);
+        var next = new AppSettings(Motion.Preference, Level, SoundEnabled, (int)Volume, _manual, RandomizeTune, CrashReports);
         Motion.Configure(next with { Tune = Song.Id });
         return _pending = WriteAsync(_pending, next);
     }
@@ -159,7 +175,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
     public bool IsSandbox => _workspace.Services.Profile.IsSandbox;
 
-    public string Version { get; } = typeof(SettingsViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "dev";
+    public string Version { get; } = AppVersion.Current;
 
     public string SchemaVersion => $"Library format {_workspace.Services.Migration.ToVersion}";
 

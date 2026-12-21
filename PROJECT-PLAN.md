@@ -22,7 +22,8 @@
 | Area | Status | Next decision or result |
 |---|---|---|
 | Product discovery | Complete for initial planning | Validate assumptions with working software |
-| Repository | Sprints 0–4 merged to `main`; tag meanings in review; Sprint 5 on `sprint-5-feel` | [Close Sprint 5](docs/Sprints.md#closing-sprint-5), then missing DLC |
+| Repository | Sprints 0–7 merged to `main`; Sprint 8 on `sprint-8-installer-and-backup` | [Try the installer](docs/Releases.md#release-checks), then Epic and GOG feasibility |
+| Distribution | Unsigned per-user installer, backup and restore, local diagnostics | A code-signing certificate, and a fresh-machine check |
 | UI stack | Avalonia 12, code-only (ADR-006), with headless UI tests and screenshots | Screen-reader pass and real-window frame time |
 | First connector | Steam import, offline cache, and fixture tests implemented; used on a real library | DLC ownership is unproven (Sprint 6 gate) |
 | Epic and GOG | Unproven | Complete documented feasibility investigations |

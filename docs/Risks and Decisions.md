@@ -69,6 +69,13 @@
 - **Decision:** Begin with deterministic weighted scoring and explicit gates, not opaque machine learning.
 - **Reason:** Debuggability, user trust, sparse initial feedback, and explainable slider response.
 
+### ADR-008 — Velopack installer, local-only support
+
+- **Status:** Accepted (2026-12-20)
+- **Decision:** Package with Velopack as a per-user installer, unsigned for now. Publish through GitHub releases. Check for updates only when asked, and only open the release page. Keep crash reports and diagnostics on the computer.
+- **Reason:** No server, no cost, and nothing leaves the computer without the person doing it. Velopack builds from the repository with no separately installed tools.
+- **Consequences:** Windows warns about an unknown publisher until releases are signed. Updating means running a newer Setup.
+
 ## Open decisions
 
 - [x] ~~Confirm Uno after the first real screen and architecture checks.~~ Replaced by Avalonia (ADR-006).
@@ -78,7 +85,8 @@
 - [ ] Select metadata sources after license/coverage evaluation.
 - [x] Define exact manual-import JSON schema and compatibility policy ([Manual Import](Manual%20Import.md), schema version 1).
 - [x] Define recommendation slider scales and calibration examples ([scoring v1](Recommendations%20and%20Research.md#slider-semantics-and-scoring-v1)).
-- [ ] Define opt-in crash-report provider and transmitted-data contract.
+- [x] Define opt-in crash reporting: no provider; reports stay local ([contract](Crash%20Reports.md)).
+- [ ] Buy or enroll in code signing.
 - [ ] Confirm Apache-2.0 before first public source release.
 
 ## Superseded ideas
