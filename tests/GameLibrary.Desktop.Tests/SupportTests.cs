@@ -49,6 +49,12 @@ public sealed class SupportTests
         foreach (var secret in new[] { SyntheticLibrary.SteamId, "SYNTHETIC-KEY", "steamcommunity", session.Services.Profile.Directory, "Nintendo", "Finished on the train" })
             Assert.DoesNotContain(secret, report, StringComparison.OrdinalIgnoreCase);
 
+        // A folder cannot be written as a file: the dialog says so and stays open.
+        await dialog.SaveToAsync(session.Services.Profile.Directory);
+        await session.SettleAsync();
+        Assert.Same(dialog, session.Shell.Dialogs.Current);
+        Assert.True(session.Find<TextBlock>("DiagnosticProblem").IsEffectivelyVisible);
+
         var file = Path.Combine(session.Services.Profile.Directory, "report.txt");
         await dialog.SaveToAsync(file);
         await shown;

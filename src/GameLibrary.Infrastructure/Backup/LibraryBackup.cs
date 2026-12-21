@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text.Json;
+using GameLibrary.Application.Ports;
 using GameLibrary.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 
@@ -117,13 +118,11 @@ public static class LibraryBackup
             if (!File.Exists(pending)) return new(PendingOutcome.None);
             try
             {
-                // Upgrading the staged copy first means an unusable one never replaces a working library.
-                await Database.OpenAsync(pending, cancellationToken).ConfigureAwait(false);
-                SqliteConnection.ClearAllPools();
+                // Loading the staged copy first means an unusable one never replaces a working library.
+                await ProveLoadableAsync(pending, cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception exception) when (exception is SqliteException or InvalidOperationException)
+            catch (BackupException)
             {
-                SqliteConnection.ClearAllPools();
                 DeleteDatabase(pending);
                 return new(PendingOutcome.Failed, "The backup could not be restored, so your library was left as it was.");
             }
@@ -204,23 +203,68 @@ public static class LibraryBackup
                 }
             }
 
-            await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = destination, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
-            await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-            if (await TextAsync(connection, "PRAGMA quick_check;", cancellationToken).ConfigureAwait(false) != "ok") throw new BackupException("That backup is damaged.");
-            var version = (int)await connection.ScalarAsync("PRAGMA user_version;", cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (version > Schema.Version) throw new BackupException("That backup was made by a newer version of Game Library. Update the app to restore it.");
-            if (version < Schema.FirstCurrent) throw new BackupException();
-            // The app makes no triggers or views, so a file that has them did not come from it.
-            if (await connection.ScalarAsync("SELECT count(*) FROM sqlite_master WHERE type IN ('trigger', 'view');", cancellationToken: cancellationToken).ConfigureAwait(false) != 0
-                || await connection.ScalarAsync("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('game', 'copy', 'setting');", cancellationToken: cancellationToken).ConfigureAwait(false) != 3)
-                throw new BackupException();
-            var games = (int)await connection.ScalarAsync("SELECT count(*) FROM game WHERE merged_into IS NULL;", cancellationToken: cancellationToken).ConfigureAwait(false);
+            var games = 0;
+            var version = 0;
+            await using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = destination, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
+            {
+                await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+                if (await TextAsync(connection, "PRAGMA quick_check;", cancellationToken).ConfigureAwait(false) != "ok") throw new BackupException("That backup is damaged.");
+                version = (int)await connection.ScalarAsync("PRAGMA user_version;", cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (version > Schema.Version) throw new BackupException("That backup was made by a newer version of Game Library. Update the app to restore it.");
+                if (version < Schema.FirstCurrent) throw new BackupException();
+                // The app makes no triggers or views, so a file that has them did not come from it.
+                if (await connection.ScalarAsync("SELECT count(*) FROM sqlite_master WHERE type IN ('trigger', 'view');", cancellationToken: cancellationToken).ConfigureAwait(false) != 0
+                    || await connection.ScalarAsync("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('game', 'copy', 'setting');", cancellationToken: cancellationToken).ConfigureAwait(false) != 3)
+                    throw new BackupException();
+                games = (int)await connection.ScalarAsync("SELECT count(*) FROM game WHERE merged_into IS NULL;", cancellationToken: cancellationToken).ConfigureAwait(false);
+            }
+
+            await ProveLoadableAsync(destination, cancellationToken).ConfigureAwait(false);
             return new(manifest.CreatedAt, games, version);
         }
         catch (Exception exception) when (exception is InvalidDataException or JsonException or SqliteException or FileNotFoundException)
         {
             throw new BackupException("That file is not a Game Library backup, or it is damaged.", exception);
         }
+    }
+
+    /// <summary>
+    /// Upgrades a copy of a library, checks that it has every table and column the app relies on, and reads it as
+    /// the app does. A sound SQLite file can still be one the app cannot open.
+    /// </summary>
+    private static async Task ProveLoadableAsync(string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var (database, _) = await Database.OpenAsync(path, cancellationToken).ConfigureAwait(false);
+            var expected = await ShapeAsync(":memory:", Schema.Create, cancellationToken).ConfigureAwait(false);
+            if (!expected.IsSubsetOf(await ShapeAsync(path, null, cancellationToken).ConfigureAwait(false)))
+                throw new BackupException("That backup is incomplete or damaged.");
+            var store = new SqliteLibraryStore(database, TimeProvider.System);
+            await store.LoadAsync(cancellationToken).ConfigureAwait(false);
+            await ((ISettingsStore)store).LoadAsync(cancellationToken).ConfigureAwait(false);
+        }
+        // Damaged values can fail in many ways while being read. Trouble with the disk is not the backup's fault.
+        catch (Exception exception) when (exception is not (BackupException or OperationCanceledException or IOException or UnauthorizedAccessException or OutOfMemoryException))
+        {
+            throw new BackupException("That backup is incomplete or damaged.", exception);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+        }
+    }
+
+    /// <summary>Each table and column of a database, after running <paramref name="create"/> on it if given.</summary>
+    private static async Task<HashSet<string>> ShapeAsync(string path, string? create, CancellationToken cancellationToken)
+    {
+        await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
+        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        if (create is not null) await connection.ExecuteAsync(create, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var columns = await connection.QueryAsync(
+            "SELECT t.name || '.' || c.name AS name FROM sqlite_master t, pragma_table_info(t.name) c WHERE t.type = 'table';",
+            row => row.Text("name"), cancellationToken: cancellationToken).ConfigureAwait(false);
+        return new(columns, StringComparer.OrdinalIgnoreCase);
     }
 
     private static async Task<string?> TextAsync(SqliteConnection connection, string sql, CancellationToken cancellationToken)

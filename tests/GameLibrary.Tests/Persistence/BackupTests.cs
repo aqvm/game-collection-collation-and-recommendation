@@ -62,6 +62,9 @@ public sealed class BackupTests
     [InlineData("newer")]
     [InlineData("trigger")]
     [InlineData("not a database")]
+    [InlineData("missing table")]
+    [InlineData("missing column")]
+    [InlineData("bad value")]
     public async Task A_file_that_is_not_a_usable_backup_is_refused(string kind)
     {
         await using var library = await TestLibrary.CreateAsync();
@@ -77,13 +80,20 @@ public sealed class BackupTests
                 var entry = zip.GetEntry("library.db")!;
                 entry.ExtractToFile(inner);
                 entry.Delete();
-                if (kind is "newer" or "trigger")
+                if (kind is "newer" or "trigger" or "missing table" or "missing column" or "bad value")
                 {
                     await using (var connection = new SqliteConnection($"Data Source={inner};Pooling=False"))
                     {
                         await connection.OpenAsync();
                         await using var command = connection.CreateCommand();
-                        command.CommandText = kind == "newer" ? "PRAGMA user_version = 999;" : "CREATE TRIGGER sneak AFTER INSERT ON game BEGIN SELECT 1; END;";
+                        command.CommandText = kind switch
+                        {
+                            "newer" => "PRAGMA user_version = 999;",
+                            "trigger" => "CREATE TRIGGER sneak AFTER INSERT ON game BEGIN SELECT 1; END;",
+                            "missing table" => "DROP TABLE backlog;",
+                            "missing column" => "ALTER TABLE sync_run DROP COLUMN summary;",
+                            _ => "INSERT INTO game (id, title, state, state_source, state_changed_at, added_at) VALUES ('x', 'x', 'x', 'x', 'x', 'x');",
+                        };
                         await command.ExecuteNonQueryAsync();
                     }
 
@@ -98,6 +108,7 @@ public sealed class BackupTests
             }
         }
 
+        await Assert.ThrowsAsync<BackupException>(() => LibraryBackup.InspectAsync(file));
         await Assert.ThrowsAsync<BackupException>(() => LibraryBackup.StageRestoreAsync(profile, file));
         Assert.Equal(PendingOutcome.None, (await LibraryBackup.ApplyPendingAsync(profile, Now)).Outcome);
     }
