@@ -129,6 +129,39 @@ public sealed class CoverTests : IDisposable
         SqliteConnection.ClearAllPools();
     }
 
+    [Fact]
+    public async Task A_game_added_while_covers_are_being_fetched_still_gets_one()
+    {
+        using var downloading = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        using var client = new HttpClient(new StubHandler(_ =>
+        {
+            downloading.Set();
+            release.Wait(TimeSpan.FromSeconds(10));
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("picture") };
+        }));
+        var (database, _) = await Database.OpenAsync(Path.Combine(_root, "library.db"));
+        var store = new SqliteLibraryStore(database, TimeProvider.System);
+        using var library = new LibraryState(store, TimeProvider.System);
+        var import = new ManualImportService(store, library);
+        async Task Add(string title, string app)
+            => await import.CommitAsync(await import.PreviewAsync([new ManualCopyEntry(title, "Steam", app, OwnershipNature.Owned, null, null, LifecycleState.Unknown, false)]));
+        var service = new ArtworkService(new ArtworkCache(Path.Combine(_root, "covers"), client), [new SteamArtworkSource()], store, library,
+            new ActivityCenter(TimeProvider.System, new NullLogger()), TimeProvider.System);
+
+        await Add("First", "10");
+        var running = service.FetchMissingAsync();
+        Assert.True(downloading.Wait(TimeSpan.FromSeconds(10)));
+        await Add("Late", "20");
+        var again = service.FetchMissingAsync();
+        release.Set();
+        await Task.WhenAll(running, again);
+
+        Assert.All(library.Current.Entries, entry => Assert.NotNull(service.PathFor(entry)));
+        Assert.Equal(2, library.Current.Entries.Count);
+        SqliteConnection.ClearAllPools();
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);

@@ -27,7 +27,15 @@ public sealed class ArtworkService(
 
     public long CacheSizeInBytes => cache.SizeInBytes;
 
-    public Task<ActivityStatus> FetchMissingAsync() => activity.Start(FetchKind, "Fetching cover art", FetchMissingAsync);
+    public async Task<ActivityStatus> FetchMissingAsync()
+    {
+        // A run already under way took its list before this was asked, so newer games need one more run after it.
+        var underWay = activity.IsRunning(FetchKind);
+        var status = await StartFetch().ConfigureAwait(false);
+        return underWay && status.State == ActivityState.Completed ? await StartFetch().ConfigureAwait(false) : status;
+    }
+
+    private Task<ActivityStatus> StartFetch() => activity.Start(FetchKind, "Fetching cover art", FetchMissingAsync);
 
     /// <summary>Remembers the colour drawn from a cover so it need not be recomputed on the next launch.</summary>
     public Task RememberAccentAsync(GameId game, uint accentArgb, CancellationToken cancellationToken = default)
