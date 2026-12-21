@@ -121,6 +121,13 @@ internal sealed class Workspace
         await TryRunAsync(action);
     }
 
+    /// <summary>Starts looking for covers, after games have arrived that may not have one.</summary>
+    public void FetchCovers()
+    {
+        if (Services.Options.FetchArtworkInBackground)
+            _ = Services.Artwork.FetchMissingAsync();
+    }
+
     /// <summary>Raised as the person asks for two games to be merged, source first, before anything is saved.</summary>
     public event Action<GameId, GameId>? Merging;
 

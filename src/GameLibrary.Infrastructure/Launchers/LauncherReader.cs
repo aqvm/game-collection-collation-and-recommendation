@@ -53,7 +53,7 @@ public static class LauncherReader
         return [.. games.OrderBy(game => game.Title, StringComparer.CurrentCultureIgnoreCase)];
     }
 
-    private static string Plain(string title) => new([.. title.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant)]);
+    internal static string Plain(string title) => new([.. title.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant)]);
 
     private static async Task<LauncherSource> ReadEpicAsync(string path, CancellationToken cancellationToken)
     {
@@ -89,7 +89,7 @@ public static class LauncherReader
                 if (!paths.Contains("games") || paths.Contains("addons") || paths.Contains("digitalextras")
                     || item.TryGetProperty("mainGameItem", out var main) && main.ValueKind == JsonValueKind.Object)
                     continue;
-                games.Add(new(Epic, AppName(item) ?? id, title));
+                games.Add(new(Epic, AppName(item) ?? id, title, Cover: EpicCover(item)));
             }
 
             return understood == 0 ? Unreadable() : new(name, asOf, games);
@@ -99,6 +99,26 @@ public static class LauncherReader
             return Unreadable();
         }
     }
+
+    /// <summary>The launcher's wide box art, asked for at about the size it is shown.</summary>
+    private static Uri? EpicCover(JsonElement item)
+    {
+        if (!item.TryGetProperty("keyImages", out var images) || images.ValueKind != JsonValueKind.Array) return null;
+        var address = images.EnumerateArray()
+            .Where(image => image.ValueKind == JsonValueKind.Object && Text(image, "type") == "DieselGameBox")
+            .Select(image => Text(image, "url"))
+            .FirstOrDefault(url => url is not null);
+        return Picture(address, "epicgames.com") is { } cover
+            ? cover.Query.Length > 0 ? cover : new Uri(cover.AbsoluteUri + "?w=640&resize=1&quality=medium")
+            : null;
+    }
+
+    /// <summary>Only an HTTPS address at the store's own image host is taken from a launcher's files.</summary>
+    private static Uri? Picture(string? address, string host)
+        => Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
+           && (uri.Host == host || uri.Host.EndsWith("." + host, StringComparison.OrdinalIgnoreCase))
+            ? uri
+            : null;
 
     /// <summary>The name Epic gives the game's program, which is also how GOG Galaxy refers to it.</summary>
     private static string? AppName(JsonElement item)
@@ -129,7 +149,9 @@ public static class LauncherReader
                        (SELECT p.value FROM GamePieces p JOIN GamePieceTypes t ON t.id = p.gamePieceTypeId
                         WHERE p.releaseKey = l.releaseKey AND t.type IN ('title', 'originalTitle')
                         ORDER BY t.type = 'title' DESC LIMIT 1) AS title,
-                       (SELECT max(g.minutesInGame) FROM GameTimes g WHERE g.releaseKey = l.releaseKey) AS minutes
+                       (SELECT max(g.minutesInGame) FROM GameTimes g WHERE g.releaseKey = l.releaseKey) AS minutes,
+                       (SELECT p.value FROM GamePieces p JOIN GamePieceTypes t ON t.id = p.gamePieceTypeId
+                        WHERE p.releaseKey = l.releaseKey AND t.type = 'originalImages' LIMIT 1) AS images
                 FROM LibraryReleases l
                 JOIN LicensedReleases c ON c.libraryId = l.id AND c.isOwned = 1
                 LEFT JOIN ReleaseProperties r ON r.releaseKey = l.releaseKey
@@ -145,7 +167,8 @@ public static class LauncherReader
                 if (reader.IsDBNull(1) || Title(reader.GetString(1)) is not { } title) continue;
                 var split = key.IndexOf('_', StringComparison.Ordinal);
                 var minutes = reader.IsDBNull(2) ? 0 : (int)Math.Clamp(reader.GetInt64(2), 0, int.MaxValue);
-                games.Add(new(key.StartsWith("gog_", StringComparison.Ordinal) ? Gog : Epic, key[(split + 1)..], title, minutes > 0 ? minutes : null));
+                games.Add(new(key.StartsWith("gog_", StringComparison.Ordinal) ? Gog : Epic, key[(split + 1)..], title, minutes > 0 ? minutes : null,
+                    reader.IsDBNull(3) ? null : GalaxyCover(reader.GetString(3))));
             }
 
             return new(name, asOf, games);
@@ -157,6 +180,22 @@ public static class LauncherReader
         catch (Exception exception) when (exception is SqliteException or InvalidCastException or IOException or UnauthorizedAccessException)
         {
             return new(name, asOf, [], "GOG Galaxy's database is in a form this version does not understand.");
+        }
+    }
+
+    /// <summary>The wide picture if there is one, which suits the shape of a card; otherwise the upright cover.</summary>
+    private static Uri? GalaxyCover(string value)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(value);
+            var images = document.RootElement;
+            return images.ValueKind != JsonValueKind.Object ? null
+                : Picture(Text(images, "background"), "gog.com") ?? Picture(Text(images, "verticalCover"), "gog.com");
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 

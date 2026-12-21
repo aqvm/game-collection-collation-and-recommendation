@@ -24,7 +24,11 @@ Only when you press **Check for a newer version**, the app asks GitHub for the l
 
 ## Epic and GOG
 
-Only when you press **Look for games**, the app reads two things on this computer: the Epic Games launcher's cached list of games, and from GOG Galaxy's database the GOG and Epic games you own, their titles and playtime. It reads no sign-in, password or token, writes nothing to either launcher, and sends nothing to Epic or GOG. You see the list before anything is added. What you import joins your library, and titles are then researched like any other game's.
+Only when you press **Look for games**, the app reads two things on this computer: the Epic Games launcher's cached list of games, and from GOG Galaxy's database the GOG and Epic games you own, their titles, playtime and picture addresses. It reads no sign-in, password or token, and writes nothing to either launcher. You see the list before anything is added. After you have imported, the app reads the same files again while an Epic or GOG game in your library still has no cover.
+
+## Cover art
+
+Covers are downloaded and kept on this computer. Steam games' come from Steam. Epic and GOG games' come from the image addresses their launchers name, on `epicgames.com` and `gog.com`, so those services see your IP address and which pictures you ask for. If you have connected IGDB, the app sends IGDB the titles of games that still have no cover, with your own Twitch credentials, and downloads what it finds.
 
 ## First run
 

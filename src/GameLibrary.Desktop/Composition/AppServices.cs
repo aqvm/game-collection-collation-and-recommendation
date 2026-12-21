@@ -112,10 +112,11 @@ internal sealed class AppServices : IAsyncDisposable
         Settings = Store;
         Vault = profile.CreateVault();
         Steam = new SteamService(options.Steam ?? new SteamWebApiFactory(_http, Time), Vault, Store, Store, Curation, Library, Activity, Time);
-        Artwork = new ArtworkService(new ArtworkCache(profile.ArtworkDirectory, _http), [new SteamArtworkSource()], Store, Library, Activity, Time);
         // A sandbox never goes online and never reads the real Steam folder.
         Insights = new InsightService(Store, Time);
         var igdb = new IgdbMetadata(_http, Vault, Time);
+        Artwork = new ArtworkService(new ArtworkCache(profile.ArtworkDirectory, _http), [new SteamArtworkSource(), new LauncherArtworkSource(ReadLaunchersAsync)],
+            Store, Library, Activity, Time, profile.IsSandbox ? null : igdb);
         Dlc = new DlcService(options.Dlc ?? (profile.IsSandbox ? new OfflineDlc() : new SteamStoreDlc(_http, SteamStoreDlc.FindSteam)), Store, Library, Time,
             options.DlcExpansions ?? (profile.IsSandbox ? null : igdb), Activity, options.DlcRefresh);
         Research = new ResearchService(

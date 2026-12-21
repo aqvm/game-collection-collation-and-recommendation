@@ -40,7 +40,7 @@ internal static class LauncherImportCard
         return Ui.Card(Ui.Column(Space.L,
             Ui.Column(2,
                 Ui.Text("Epic Games and GOG", "title"),
-                Ui.Text("Neither lets another app connect to your account. Instead, their launchers' own lists on this computer can be read. Nothing is read until you ask, no sign-in or password is touched, and nothing is sent.", "caption", "wrap")),
+                Ui.Text("Neither lets another app connect to your account. Instead, their launchers' own lists on this computer can be read. Nothing is read until you ask, and no sign-in or password is touched. Covers for imported games are then downloaded from Epic and GOG.", "caption", "wrap")),
             Ui.Button(Icons.Search, "Look for games", classes: ["subtle"]).Bound(Button.CommandProperty, Bindings.Of((ConnectionsViewModel vm) => vm.Launchers.LookCommand))
                 .Named("LookForGames").Also(button => button.HorizontalAlignment = HorizontalAlignment.Left),
             Ui.Text(null, "caption", "wrap").Named("LauncherSources").Bound(TextBlock.TextProperty, Bindings.Of((ConnectionsViewModel vm) => vm.Launchers.Sources)),
