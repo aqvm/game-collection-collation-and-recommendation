@@ -30,7 +30,7 @@ public sealed class JuiceTests : IDisposable
         var levels = session.Find<ComboBox>("Juice");
         Assert.Equal(4, levels.ItemCount);
         Assert.Equal(28, session.Find<Slider>("Volume").Value);
-        Assert.Equal(JuiceLevel.Deranged, levels.SelectedItem);
+        Assert.Equal(JuiceLevel.Standard, levels.SelectedItem);
         Assert.True(session.Find<CheckBox>("SoundEnabled").IsChecked);
         session.Find<CheckBox>("SoundEnabled").IsChecked = false;
         await settings.Pending;

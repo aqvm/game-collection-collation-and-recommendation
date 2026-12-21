@@ -22,6 +22,8 @@ internal sealed partial class HomeViewModel : ObservableObject
     public HomeViewModel(Workspace workspace)
     {
         _workspace = workspace;
+        (IsWelcome, Found) = Welcome(workspace);
+        workspace.ViewChanged += _ => (IsWelcome, Found) = Welcome(workspace);
         workspace.ViewChanged += _ => Queue(Refresh);
     }
 
@@ -43,7 +45,35 @@ internal sealed partial class HomeViewModel : ObservableObject
 
     public bool HasInsight => Headline.Length > 0;
 
-    public bool HasNothing => !HasInsight;
+    public bool HasNothing => !HasInsight && !IsWelcome;
+
+    /// <summary>True while the library holds nothing, when Home shows how to begin instead.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNothing), nameof(ShowsTonight))]
+    public partial bool IsWelcome { get; private set; }
+
+    public bool ShowsTonight => !IsWelcome;
+
+    /// <summary>Which launchers are installed here, in words.</summary>
+    [ObservableProperty]
+    public partial string Found { get; private set; } = string.Empty;
+
+    [RelayCommand]
+    private void Connect() => _workspace.Navigate(Destination.Connections);
+
+    [RelayCommand]
+    private void RestoreBackup() => _workspace.Navigate(Destination.Settings);
+
+    private static (bool, string) Welcome(Workspace workspace)
+    {
+        if (workspace.View.Entries.Count > 0) return (false, string.Empty);
+        var launchers = workspace.Services.FindLaunchers();
+        if (launchers.Count == 0)
+            return (true, "No game launchers were found on this computer. You can still connect Steam with your account, or add games yourself.");
+        var found = $"Found on this computer: {string.Join(", ", launchers.Select(launcher => launcher.Name))}. Nothing of theirs has been read.";
+        var others = launchers.Where(launcher => !launcher.CanConnect).Select(launcher => launcher.Name).ToList();
+        return (true, others.Count == 0 ? found : $"{found} Connecting {string.Join(" and ", others)} is not supported yet, so add those games by hand or import them.");
+    }
 
     /// <summary>The work of choosing under way, so that two changes never choose at once.</summary>
     internal Task Pending { get; private set; } = Task.CompletedTask;

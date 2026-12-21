@@ -335,14 +335,18 @@ Smoothness on a real screen has not been measured: headless drawing is done in s
 
 **Outcome:** A non-developer can install, connect, understand, diagnose, and safely remove the Windows application.
 
-- [ ] Build guided first-run launcher discovery and explicit connection selection.
-- [ ] Package/sign Windows installer and clean uninstall behavior.
-- [ ] Add update policy and release-channel design.
-- [ ] Implement previewable diagnostic bundle with redaction tests.
-- [ ] Implement explicitly opt-in crash reporting with a published data contract.
-- [ ] Add backup/export and disaster-recovery workflow; cloud backup remains deferred.
-- [ ] Run security, accessibility, performance, migration, and fresh-machine release checks.
-- [ ] Publish privacy, security, contribution, support, and vulnerability-reporting documentation.
+**Decided (2026-12-20):** the installer is unsigned for now; crash reports stay on the computer; updates are checked only when asked; new people start on Standard with sound on.
+
+**Progress (2026-12-20), not yet tried by the person:** an empty library opens on a welcome naming the launchers found. Settings has backup, restore (applied at the next launch, after keeping the current library), delete everything, a previewable diagnostic report, opt-in [crash reports](Crash%20Reports.md) and a version check. A [Velopack installer](Releases.md) builds locally and a tag builds it as a draft release. The packaged app starts in a sandbox; **it has not been installed or uninstalled**, and the release workflow has not run.
+
+- [x] Build guided first-run launcher discovery and explicit connection selection.
+- [ ] Package/sign Windows installer and clean uninstall behavior. (Packaged; unsigned; install and uninstall untried.)
+- [x] Add update policy and release-channel design.
+- [x] Implement previewable diagnostic bundle with redaction tests.
+- [x] Implement explicitly opt-in crash reporting with a published data contract.
+- [x] Add backup/export and disaster-recovery workflow; cloud backup remains deferred.
+- [ ] Run security, accessibility, performance, migration, and fresh-machine release checks. (Automated checks pass; the [checks by a person](Releases.md#release-checks) remain.)
+- [x] Publish privacy, security, contribution, support, and vulnerability-reporting documentation.
 
 **Demo:** A fresh Windows user installs, imports, understands active background work, exports diagnostics, restores a backup, and uninstalls cleanly.
 

@@ -14,6 +14,7 @@ using GameLibrary.Desktop.Features.Tags;
 using GameLibrary.Desktop.Features.Tonight;
 using GameLibrary.Domain;
 using GameLibrary.Infrastructure;
+using GameLibrary.Infrastructure.Backup;
 
 namespace GameLibrary.Desktop.Shell;
 
@@ -134,6 +135,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         var saved = _options.InitialSettings ?? await _services.Settings.LoadAsync(CancellationToken.None);
         Motion.Configure(saved with { Tune = Songbook.AtStartup(saved, Random.Shared) });
+        _services.Crashes.Enabled = saved.CrashReports;
         var workspace = new Workspace(_services, Notifications, Dialogs);
         Workspace = workspace;
         Activity = new ActivityViewModel(_services.Activity, _services.Time);
@@ -160,6 +162,15 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                     ? "Your library was upgraded to the new format."
                     : "Your library was upgraded to the new format. A backup of the old one was kept.",
                 ToastKind.Info);
+
+        if (_services.Pending.Outcome == PendingOutcome.Restored)
+            workspace.Notifications.Show("Your backup is restored. The library it replaced is in the backups folder.", ToastKind.Success);
+        else if (_services.Pending.Outcome == PendingOutcome.Erased)
+            workspace.Notifications.Show("Everything Game Library had stored was deleted.", ToastKind.Success);
+        else if (_services.Pending.Problem is { } problem)
+            workspace.Notifications.Show(problem, ToastKind.Error);
+        if (_services.Crashes.TakeUnseen())
+            workspace.Notifications.Show("Game Library closed unexpectedly last time. A report was kept on this computer; see Help on the Settings page.", ToastKind.Info);
 
         _ = Connections.LoadAsync();
     }

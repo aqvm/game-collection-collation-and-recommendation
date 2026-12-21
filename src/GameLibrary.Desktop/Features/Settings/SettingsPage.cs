@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using GameLibrary.Desktop.Design;
+using GameLibrary.Desktop.Features.Support;
 using GameLibrary.Desktop.Markup;
 
 namespace GameLibrary.Desktop.Features.Settings;
@@ -75,7 +76,7 @@ internal sealed class SettingsPage : View<SettingsViewModel>
 
         var data = Ui.Card(Ui.Column(Space.M,
             Ui.Text("Your data", "title"),
-            Ui.Text("Everything stays on this computer: the library file, covers, backups made before upgrades, and a log that records events without titles, accounts, or keys. Your Steam key lives in Windows Credential Manager.", "caption", "wrap"),
+            Ui.Text("Everything stays on this computer: the library file, covers, backups made before upgrades and restores, and a log that records events without titles, accounts, or keys. Your Steam key lives in Windows Credential Manager.", "caption", "wrap"),
             new SelectableTextBlock { FontSize = TypeScale.Caption }.Bound(TextBlock.TextProperty, B(vm => vm.DataFolder)),
             Ui.Button(Icons.Folder, "Open the data folder", classes: ["subtle"]).Bound(Button.CommandProperty, B(vm => vm.OpenDataFolderCommand)).Also(b => b.HorizontalAlignment = HorizontalAlignment.Left)));
 
@@ -85,7 +86,7 @@ internal sealed class SettingsPage : View<SettingsViewModel>
             Ui.Text(null, "caption").Bound(TextBlock.TextProperty, B(vm => vm.SchemaVersion)),
             Ui.Text("Running in a sandbox profile: the personal library is untouched.", "caption", "positive").VisibleWhen((SettingsViewModel vm) => vm.IsSandbox)));
 
-        var body = Ui.Column(Space.XL, header, juice, motion, never, covers, data, about);
+        var body = Ui.Column(Space.XL, header, juice, motion, never, covers, data, SupportCards.Backup(), SupportCards.Help(), about);
         body.Margin = new Thickness(Space.XXL);
         body.MaxWidth = 760;
         body.HorizontalAlignment = HorizontalAlignment.Left;

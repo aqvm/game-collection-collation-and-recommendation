@@ -17,6 +17,9 @@ using GameLibrary.Application.Tags;
 using GameLibrary.Domain;
 using GameLibrary.Infrastructure;
 using GameLibrary.Infrastructure.Artwork;
+using GameLibrary.Infrastructure.Backup;
+using GameLibrary.Infrastructure.Diagnostics;
+using GameLibrary.Infrastructure.Updates;
 using GameLibrary.Infrastructure.Logging;
 using GameLibrary.Infrastructure.Persistence;
 using GameLibrary.Integrations.Steam;
@@ -44,6 +47,15 @@ internal sealed record AppOptions
 
     /// <summary>Whether DLC is checked in the background, after research.</summary>
     public bool DlcInBackground { get; init; } = true;
+
+    /// <summary>Closes the app and opens it again, to finish a restore or an erase.</summary>
+    public Action? Restart { get; init; }
+
+    /// <summary>Replaces the look for installed launchers, for tests.</summary>
+    public Func<IReadOnlyList<Launcher>>? FindLaunchers { get; init; }
+
+    /// <summary>Where crash reports go; null writes them into the profile.</summary>
+    public CrashReports? Crashes { get; init; }
 
     /// <summary>The page the app opens on.</summary>
     internal Destination StartPage { get; init; } = Destination.Home;
@@ -78,10 +90,11 @@ internal sealed class AppServices : IAsyncDisposable
         Options = options;
         Migration = migration;
         Time = options.Time;
+        Crashes = options.Crashes ?? new CrashReports(profile.CrashDirectory);
 
         _http = options.Network is null ? new HttpClient() : new HttpClient(options.Network, disposeHandler: false);
         _http.Timeout = TimeSpan.FromSeconds(30);
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("GameLibrary/0.2 (+local desktop app)");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("GameLibrary/0.8 (+local desktop app)");
 
         Log = new RedactedFileLogger(profile.LogDirectory);
         Store = new SqliteLibraryStore(database, Time);
@@ -116,6 +129,22 @@ internal sealed class AppServices : IAsyncDisposable
     public TimeProvider Time { get; }
 
     public IStructuredLogger Log { get; }
+
+    public CrashReports Crashes { get; }
+
+    /// <summary>What happened at launch to a staged restore or erase.</summary>
+    public PendingResult Pending { get; private set; } = new(PendingOutcome.None);
+
+    public IReadOnlyList<Launcher> FindLaunchers()
+        => Options.FindLaunchers?.Invoke() ?? (Profile.IsSandbox ? [] : Launchers.Find());
+
+    public Task RemoveSecretsAsync() => AppLifetime.RemoveSecretsAsync(Vault);
+
+    /// <summary>A sandbox never goes online, unless a test supplies a stand-in network.</summary>
+    public Task<Release?> FindNewerReleaseAsync(Version current, CancellationToken cancellationToken = default)
+        => Profile.IsSandbox && Options.Network is null
+            ? throw new InvalidOperationException("A sandbox never goes online.")
+            : ReleaseCheck.FindNewerAsync(_http, current, cancellationToken);
 
     public SqliteLibraryStore Store { get; }
 
@@ -156,8 +185,9 @@ internal sealed class AppServices : IAsyncDisposable
 
         // SQLite does its work synchronously, so opening (and any migration) runs on the thread pool. The services
         // themselves are built back on the caller's thread: they capture its synchronization context to raise events there.
+        var pending = await Task.Run(() => LibraryBackup.ApplyPendingAsync(profile, options.Time.GetUtcNow(), cancellationToken), cancellationToken);
         var (database, migration) = await Task.Run(() => Database.OpenAsync(profile.DatabasePath, cancellationToken), cancellationToken);
-        var services = new AppServices(profile, options, database, migration);
+        var services = new AppServices(profile, options, database, migration) { Pending = pending };
         await Task.Run(() => services.Library.RefreshAsync(cancellationToken), cancellationToken);
         if (profile.IsSandbox) await Task.Run(() => services.SeedSandboxAsync(cancellationToken), cancellationToken);
         services.Log.Write("app.opened", new Dictionary<string, object?>

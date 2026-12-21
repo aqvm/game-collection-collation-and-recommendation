@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using GameLibrary.Desktop.Design;
 using GameLibrary.Desktop.Features;
 using GameLibrary.Desktop.Features.Connections;
+using GameLibrary.Desktop.Features.Support;
 using GameLibrary.Desktop.Markup;
 using GameLibrary.Desktop.Tactile;
 
@@ -40,6 +41,7 @@ internal sealed class DialogLayer : View<DialogHost>
                     new FuncDataTemplate<ConfirmDialogViewModel>((_, _) => new ConfirmDialogView()),
                     new FuncDataTemplate<TextPromptDialogViewModel>((_, _) => new TextPromptDialogView()),
                     new FuncDataTemplate<PickGameDialogViewModel>((_, _) => new PickGameDialogView()),
+                    new FuncDataTemplate<DiagnosticDialogViewModel>((_, _) => new DiagnosticDialogView()),
                     new FuncDataTemplate<DisconnectDialogViewModel>((_, _) => new DisconnectDialogView()),
                 },
             }.Bound(ContentControl.ContentProperty, B(vm => vm.Current)),

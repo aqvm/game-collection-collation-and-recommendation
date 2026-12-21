@@ -62,7 +62,7 @@ public enum HoverTune
     Greensleeves, Grace, Auld, Saints, Scarborough, Korobeiniki, Frere, Birthday, Cucaracha, Wellerman,
 }
 
-public sealed record AppSettings(MotionPreference Motion, JuiceLevel Juice = JuiceLevel.Deranged, bool Sound = true, int Volume = 28, HoverTune Tune = HoverTune.Canon, bool RandomizeTune = true)
+public sealed record AppSettings(MotionPreference Motion, JuiceLevel Juice = JuiceLevel.Standard, bool Sound = true, int Volume = 28, HoverTune Tune = HoverTune.Canon, bool RandomizeTune = true, bool CrashReports = false)
 {
     public static AppSettings Default { get; } = new(MotionPreference.System);
 }

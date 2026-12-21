@@ -62,6 +62,11 @@ public sealed class HomeTests
         await session.Shell.Home!.Pending;
         await session.SettleAsync();
 
-        Assert.StartsWith("Your library is empty", session.Find<TextBlock>("InsightNothing").Text!, StringComparison.Ordinal);
+        Assert.StartsWith("No game launchers were found", session.Find<TextBlock>("FoundLaunchers").Text!, StringComparison.Ordinal);
+        Assert.DoesNotContain(session.All<Button>(), button => button.Name == "GoTonight");
+
+        session.Find<Button>("WelcomeConnect").Command!.Execute(null);
+        await session.SettleAsync();
+        Assert.Same(session.Shell.Connections, session.Shell.CurrentPage);
     }
 }
