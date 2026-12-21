@@ -78,11 +78,13 @@ public sealed class RetuneTests : IDisposable
         await SaveAsync(session);
         await session.SettleAsync(() => layer.Shown is not null);
         Assert.True(layer.Landed < layer.Movers);
+        // Hurried along, the moment may already be over and cleared when its figures are read.
+        var shown = layer.Shown!;
         session.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         session.Window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Assert.Equal(layer.Movers, layer.Landed);
-        Assert.Equal(layer.Shown!.Games, layer.Counted);
+        Assert.Equal(shown.Games, layer.Counted);
     }
 
     [AvaloniaFact]

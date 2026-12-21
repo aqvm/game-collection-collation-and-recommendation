@@ -15,13 +15,13 @@ public sealed class SupportTests
     public async Task A_first_run_names_the_launchers_found_and_connects_nothing()
     {
         await using var session = await UiSession.OpenAsync(seed: false, useDefaults: true, startPage: Destination.Home,
-            configure: options => options with { FindLaunchers = () => [new("Steam", true), new("Epic Games", false)] });
+            configure: options => options with { FindLaunchers = () => [new("Steam"), new("Epic Games")] });
         await session.Shell.Home!.Pending;
         await session.SettleAsync();
 
         var found = session.Find<TextBlock>("FoundLaunchers").Text!;
         Assert.Contains("Steam, Epic Games", found);
-        Assert.Contains("Connecting Epic Games is not supported yet", found);
+        Assert.Contains("import Epic and GOG games", found);
         Assert.Null(await session.Services.Store.GetSteamAsync(default));
         await session.CaptureAsync("30-welcome");
     }
@@ -107,7 +107,17 @@ public sealed class SupportTests
 
         Assert.Equal(1, restarts);
         Assert.Null(await vault.GetAsync(Application.Ports.SteamConnection.KeyReference, default));
-        await using var reopened = await AppServices.OpenAsync(session.Services.Profile, session.Services.Options);
+        // A real restart waits for the old app to exit. This one is still running and may be reading a file, which
+        // leaves the request for the next launch, so launch again until it has gone through.
+        var reopened = await AppServices.OpenAsync(session.Services.Profile, session.Services.Options);
+        for (var launch = 0; reopened.Pending.Outcome == PendingOutcome.Failed && launch < 50; launch++)
+        {
+            await reopened.DisposeAsync();
+            await session.SettleAsync();
+            reopened = await AppServices.OpenAsync(session.Services.Profile, session.Services.Options);
+        }
+
+        await using var open = reopened;
         Assert.Equal(PendingOutcome.Erased, reopened.Pending.Outcome);
         Assert.Empty(reopened.Library.Current.Entries);
     }

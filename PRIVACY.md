@@ -22,6 +22,10 @@ A **diagnostic report** is built only when you ask, shown to you in full, and sa
 
 Only when you press **Check for a newer version**, the app asks GitHub for the latest release. The request carries the app's name and version and nothing about you or your library; GitHub sees your IP address, as any website does.
 
+## Epic and GOG
+
+Only when you press **Look for games**, the app reads two things on this computer: the Epic Games launcher's cached list of games, and from GOG Galaxy's database the GOG and Epic games you own, their titles and playtime. It reads no sign-in, password or token, writes nothing to either launcher, and sends nothing to Epic or GOG. You see the list before anything is added. What you import joins your library, and titles are then researched like any other game's.
+
 ## First run
 
 To say which launchers are installed, the app looks for whether Steam, Epic Games and GOG Galaxy are present. It reads nothing of theirs for this.

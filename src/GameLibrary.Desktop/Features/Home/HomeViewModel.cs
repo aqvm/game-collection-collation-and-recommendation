@@ -70,9 +70,8 @@ internal sealed partial class HomeViewModel : ObservableObject
         var launchers = workspace.Services.FindLaunchers();
         if (launchers.Count == 0)
             return (true, "No game launchers were found on this computer. You can still connect Steam with your account, or add games yourself.");
-        var found = $"Found on this computer: {string.Join(", ", launchers.Select(launcher => launcher.Name))}. Nothing of theirs has been read.";
-        var others = launchers.Where(launcher => !launcher.CanConnect).Select(launcher => launcher.Name).ToList();
-        return (true, others.Count == 0 ? found : $"{found} Connecting {string.Join(" and ", others)} is not supported yet, so add those games by hand or import them.");
+        return (true, $"Found on this computer: {string.Join(", ", launchers.Select(launcher => launcher.Name))}. Nothing of theirs has been read. "
+            + "On the Connections page you can connect Steam and import Epic and GOG games.");
     }
 
     /// <summary>The work of choosing under way, so that two changes never choose at once.</summary>

@@ -22,11 +22,11 @@
 | Area | Status | Next decision or result |
 |---|---|---|
 | Product discovery | Complete for initial planning | Validate assumptions with working software |
-| Repository | Sprints 0–7 merged to `main`; Sprint 8 on `sprint-8-installer-and-backup` | [Try the installer](docs/Releases.md#release-checks), then Epic and GOG feasibility |
+| Repository | Sprints 0–8 merged to `main`; Epic and GOG import on `sprint-9-epic` | Try the import on a real library, and [the installer](docs/Releases.md#release-checks) |
 | Distribution | Unsigned per-user installer, backup and restore, local diagnostics | A code-signing certificate, and a fresh-machine check |
 | UI stack | Avalonia 12, code-only (ADR-006), with headless UI tests and screenshots | Screen-reader pass and real-window frame time |
 | First connector | Steam import, offline cache, and fixture tests implemented; used on a real library | DLC ownership is unproven (Sprint 6 gate) |
-| Epic and GOG | Unproven | Complete documented feasibility investigations |
+| Epic and GOG | No account connection; [local import](docs/research/sprint-9-epic-gog-feasibility.md) built | Check the list against what each launcher shows |
 | Manual ownership and identity | JSON import with preview, manual entry, reversible merge/split/keep-separate, relationships, explained backlog | See the [rewrite assessment](docs/research/sprint-2-rewrite.md) |
 | Recommendation system | Researched traits, personal tag meanings and an explained one-game pick on Tonight | Credited play does not change scores yet |
 

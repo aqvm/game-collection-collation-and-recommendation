@@ -38,6 +38,10 @@ The official `IPlayerService/GetOwnedGames` API can return visible owned games a
 
 Deliver a capability matrix and fixture-backed contract tests before relying on fields.
 
+### Epic and GOG — outcome (2026-12-20)
+
+No account connection for either. An opt-in, read-only, previewed import reads the launchers' own files; see the [feasibility report](research/sprint-9-epic-gog-feasibility.md). The gates below are what it set out to answer.
+
 ### Epic — feasibility gate
 
 Epic Online Services exposes ownership concepts for applications integrating EOS, but that does not establish a supported API for enumerating a consumer's complete Epic Games Store library. Investigate official account authorization, local launcher manifests/databases, entitlement scope, wishlist availability, terms, and token handling. If no responsible durable route exists, support explicit local/manual import and label limitations honestly.

@@ -23,7 +23,7 @@ internal sealed class ConnectionsPage : View<ConnectionsViewModel>
     {
         var header = Parts.Header("Connections", Ui.Text("Where your games come from. Nothing is sent anywhere except the platforms you connect.", "caption", "wrap"));
 
-        var body = Ui.Column(Space.XL, header, SteamCard(), IgdbCard(), ManualCard(), ImportCard(), OthersCard());
+        var body = Ui.Column(Space.XL, header, SteamCard(), IgdbCard(), LauncherImportCard.Create(), ManualCard(), ImportCard(), OthersCard());
         body.Margin = new Thickness(Space.XXL);
         body.MaxWidth = 860;
         body.HorizontalAlignment = HorizontalAlignment.Left;
@@ -233,7 +233,7 @@ internal sealed class ConnectionsPage : View<ConnectionsViewModel>
     private static Border OthersCard() => Ui.Card(Ui.Column(Space.M,
         Ui.Text("Other platforms", "title"),
         Ui.Text(
-            "Epic Games Store, GOG, Xbox, PlayStation, Nintendo, itch.io and others cannot be connected automatically yet. Add their games by hand or import them as JSON; when connections arrive, those games will be matched rather than duplicated.",
+            "Xbox, PlayStation, Nintendo, itch.io and others cannot be connected automatically yet. Add their games by hand or import them as JSON; when connections arrive, those games will be matched rather than duplicated.",
             "caption", "wrap")));
 
     private static Grid Step(string number, Control content) => Ui.Columns("28,*",
